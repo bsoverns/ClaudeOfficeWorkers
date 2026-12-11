@@ -68,6 +68,8 @@ def install(project: str | None = None, uninstall: bool = False) -> str:
         lines.append(f"Backed up hooks to {backup}")
     config.setdefault("version", 1)
     hooks = config.setdefault("hooks", {})
+    grok_too = any("grok_hook.py" in str(e.get("command", "")) or "--grok-hook" in str(e.get("command", ""))
+                   for es in hooks.values() for e in es if isinstance(e, dict))   # install_grok_hooks.ours
     for ev in list(hooks):
         entries = [e for e in hooks[ev] if not ours(e)]
         if entries:
@@ -86,6 +88,9 @@ def install(project: str | None = None, uninstall: bool = False) -> str:
     else:
         lines.append(f"Installed office hooks for {len(EVENTS)} events in {path}")
         lines.append("Cursor picks them up when the file is saved; restart Cursor if nothing shows up.")
+        if grok_too:
+            lines.append("This file also connects the Grok Build office. Both offices will show the same desktop app chats: "
+                         "Grok Build's desktop app is Cursor renamed, and Cursor and Grok Build both read this file.")
         if project:
             lines.append("Don't commit this file: it holds paths from this PC. Add .cursor/hooks.json to .gitignore.")
     return "\n".join(lines)

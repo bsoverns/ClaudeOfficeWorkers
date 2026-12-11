@@ -8,12 +8,15 @@ Claude Office Workers: an animated office that shows what Claude Code sessions a
 `src/server.py` (Python standard library, `http.server`) holds the jobs and worker rotation and
 serves `src/index.html`, a single canvas page with no libraries. Claude Code reaches it through
 hooks that run `src/claude_hook.py` (or `ClaudeOffice.exe --hook`). Cursor has its own office, a separate process of the
-same server, fed by `src/cursor_hook.py` and built as its own program, `CursorOffice.exe` (`src/cursor_app.py`). `UsageWidget.exe` / `UsageWidget.app` (`src/usage_widget.py`) is a third program:
+same server, fed by `src/cursor_hook.py` and built as its own program, `CursorOffice.exe` (`src/cursor_app.py`).
+Cursor is now Grok Build (renamed 2026-11-30). Grok Build has a third office, `server.py --grok` (port 8780), fed by `src/grok_hook.py`
+from both Grok Build apps (desktop: `.cursor/hooks.json`; terminal: `.grok/hooks/grok-office.json`) and built as `GrokOffice.exe`
+(`src/grok_app.py`). It has no cost screen. `UsageWidget.exe` / `UsageWidget.app` (`src/usage_widget.py`) is another program:
 a small `tkinter` window with today's Claude tokens and cost and your Cursor spend, reusing `Usage` and `CursorCost` from `server.py`. See `README.md` (its Files section maps the folders).
 
 ## Commands
 
-- Check: `py -m py_compile src/app.py src/cursor_app.py src/usage_widget.py src/server.py src/office.py src/install_hooks.py src/claude_hook.py src/install_cursor_hooks.py src/cursor_hook.py tools/make_icon.py`
+- Check: `py -m py_compile src/app.py src/cursor_app.py src/usage_widget.py src/server.py src/office.py src/install_hooks.py src/claude_hook.py src/install_cursor_hooks.py src/cursor_hook.py src/grok_app.py src/grok_hook.py src/install_grok_hooks.py tools/make_icon.py`
 - Run: `py src/server.py 8790` (a spare port; see Testing), page at `http://127.0.0.1:8790/`
 - Demo: `set CLAUDE_OFFICE_PORT=8790` then `py src/office.py demo`
 - Build the exe: `scripts/build.bat` (output in `dist/`, git-ignored). CI (`.github/workflows/build.yml`)
@@ -36,11 +39,15 @@ a small `tkinter` window with today's Claude tokens and cost and your Cursor spe
   it changes `~/.claude/settings.json` for every session. The same goes for `src/install_cursor_hooks.py` and `~/.cursor/hooks.json`.
 - The Cursor office is a second process (`server.py --cursor`, port 8778; test on 8791). `py tests/sim_cursor_hooks.py`
   covers its hook and installer on port 8791. Run it after changing `cursor_hook.py`, `install_cursor_hooks.py` or `handle_hook`.
+- The Grok Build office is a third process (`server.py --grok`, port 8780; test on 8792). `py tests/sim_grok_hooks.py`
+  covers its hook, installer and the guards on port 8792. Run it after changing `grok_hook.py`, `install_grok_hooks.py`,
+  `cursor_hook.py`, `claude_hook.py` or `handle_hook`. Don't run `src/install_grok_hooks.py` without `--project <scratch folder>`
+  or `--print` unless asked: it changes `~/.cursor/hooks.json` and `~/.grok/hooks/`.
 - `py tests/sim_usage_widget.py` checks the widget's numbers on made-up transcripts, with no window or internet. Run it after changing the widget, or `Usage` or `CursorCost` in `server.py`.
 
 ## Rules
 
-- No internet except `CursorCost` in `server.py`: Cursor office and usage widget only (never the Claude office), and off until the user turns it on (the help desk screen's button, the Settings checkbox, the widget's menu or `CURSOR_ADMIN_KEY`).
+- No internet except `CursorCost` in `server.py`: Cursor office and usage widget only (never the Claude office or the Grok Build office), and off until the user turns it on (the help desk screen's button, the Settings checkbox, the widget's menu or `CURSOR_ADMIN_KEY`).
   The Team API call must always filter by the user's email. The login route must read the token fresh, never save or log it, send it only to Cursor's own hosts, never follow a redirect with it, and show only the user's own spend (never `teamUsage`).
 - Standard library only for the office; PyInstaller is only for building. Ask before adding
   packages, frameworks, CDNs or a build step for the page.
@@ -49,6 +56,12 @@ a small `tkinter` window with today's Claude tokens and cost and your Cursor spe
   `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `beforeTabFileRead`) bad output blocks the action.
   Never install on one of those: on Windows the windowed exe's reply never reaches PowerShell, so it would block. `cursor_hook.py`
   always exits 0 and replies with JSON that changes nothing.
+- The same for Grok Build: the desktop app follows the Cursor rule above (`grok_hook.py desktop`). In the terminal app,
+  `PreToolUse` and `UserPromptSubmit` can block (exit 2 or a "block"/"deny" decision). Never install on `PreToolUse`.
+  We hook `UserPromptSubmit`, but `grok_hook.py` always exits 0 with `{}`, so it never blocks.
+- The terminal app sets `GROK_HOOK_EVENT` and also loads `.claude/settings.json` and `.cursor/hooks.json`. `claude_hook.py`
+  skips any event when `GROK_HOOK_EVENT` is set. `cursor_hook.py` and `grok_hook.py desktop` skip it when `GROK_HOOK_EVENT`
+  is set and `CURSOR_VERSION` is not (assumed: the desktop app always sets `CURSOR_VERSION`; not yet checked on Grok Build): `claude_hook.from_grok_terminal()`.
 - Keep the API and the page in step: change an endpoint in `server.py`, update `index.html`
   and `office.py` in the same change. The roster and station list live in `server.py` (roster)
   and `index.html` `STATION_ORDER` (stations), which must match `STATIONS` in `server.py`.

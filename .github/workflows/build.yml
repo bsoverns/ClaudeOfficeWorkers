@@ -1,10 +1,10 @@
 name: Build
 
 # A version job stamps the version once. Then the Mac and Windows builds run in parallel: each
-# compiles the Python, builds ClaudeOffice and CursorOffice (scripts/build_mac.sh, or the same
-# steps as scripts/build.bat) and UsageWidget, smoke-tests them and uploads the zips.
+# compiles the Python, builds ClaudeOffice, CursorOffice and GrokOffice (scripts/build_mac.sh, or the
+# same steps as scripts/build.bat) and UsageWidget, smoke-tests them and uploads the zips.
 # Pushes to main (merged PRs) then run a release job after both builds, which publishes a GitHub
-# Release with the six zips attached and release notes generated from the merged PRs.
+# Release with the eight zips attached and release notes generated from the merged PRs.
 
 on:
   push:
@@ -84,6 +84,21 @@ jobs:
           kill $server
           python3 -c "import json, sys; s = json.load(open('state.json')); r = json.load(open('reply.json')); print(s['jobs'], r); sys.exit(0 if s['product'] == 'Cursor' and r == {'continue': True} and any(j['id'] == 'ci' for j in s['jobs']) else 'Smoke test failed: no Cursor job or reply from the hook.')"
 
+      - name: Smoke test GrokOffice.app
+        run: |
+          # The third program: its own server, fed by --grok-hook from both Grok Build apps (desktop: Cursor's
+          # payload; tui: the terminal app's), each of which must reply with JSON that changes nothing.
+          app="dist/GrokOffice-mac/GrokOffice.app/Contents/MacOS/GrokOffice"
+          export GROK_OFFICE_PORT=8797
+          "$app" --server 8797 &
+          server=$!
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8797/api/ping >/dev/null && break; sleep 0.5; done
+          echo '{"hook_event_name":"beforeSubmitPrompt","conversation_id":"ci","workspace_roots":["/tmp/ci"],"prompt":"Write a stored procedure"}' | "$app" --grok-hook desktop > reply.json
+          echo '{"hookEventName":"UserPromptSubmit","sessionId":"ci-tui","cwd":"/tmp/ci","prompt":"Write a stored procedure"}' | "$app" --grok-hook tui > reply-tui.json
+          curl -sf http://127.0.0.1:8797/api/state > state.json
+          kill $server
+          python3 -c "import json, sys; s = json.load(open('state.json')); r = json.load(open('reply.json')); t = json.load(open('reply-tui.json')); ids = {j['id'] for j in s['jobs']}; print(s['jobs'], r, t); sys.exit(0 if s['product'] == 'Grok Build' and s['cost'] is None and r == {'continue': True} and t == {} and {'ci', 'ci-tui'} <= ids else 'Smoke test failed: no Grok Build jobs or replies from the hook.')"
+
       - name: Smoke test UsageWidget.app
         run: |
           # As on Windows: it holds port 8779 once everything has loaded, just before its window opens.
@@ -113,6 +128,12 @@ jobs:
           name: CursorOffice-mac
           path: dist/CursorOffice-mac.zip
 
+      - name: Upload GrokOffice-mac.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrokOffice-mac
+          path: dist/GrokOffice-mac.zip
+
       - name: Upload UsageWidget-mac.zip
         uses: actions/upload-artifact@v4
         with:
@@ -139,12 +160,12 @@ jobs:
           Write-Host "Version: $version"
 
       - name: Check the Python compiles
-        run: python -m py_compile src/app.py src/cursor_app.py src/usage_widget.py src/server.py src/office.py src/install_hooks.py src/claude_hook.py src/install_cursor_hooks.py src/cursor_hook.py tools/make_icon.py
+        run: python -m py_compile src/app.py src/cursor_app.py src/usage_widget.py src/server.py src/office.py src/install_hooks.py src/claude_hook.py src/install_cursor_hooks.py src/cursor_hook.py src/grok_app.py src/grok_hook.py src/install_grok_hooks.py tools/make_icon.py
 
       - name: Check the usage widget's numbers
         run: python tests/sim_usage_widget.py
 
-      - name: Build ClaudeOffice.exe, CursorOffice.exe and UsageWidget.exe (same steps as scripts/build.bat)
+      - name: Build ClaudeOffice.exe, CursorOffice.exe, GrokOffice.exe and UsageWidget.exe (same steps as scripts/build.bat)
         shell: pwsh
         run: |
           python -m pip install --upgrade pyinstaller
@@ -158,6 +179,11 @@ jobs:
           Copy-Item README.md, LICENSE, docs/CONNECT_A_PROJECT.md, "package/Connect Cursor.bat", "package/Disconnect Cursor.bat", "package/Check Cursor Cost.bat" dist/CursorOffice/
           Set-Content dist/CursorOffice/VERSION.txt "$env:VERSION" -Encoding utf8
           Compress-Archive -Force -Path dist/CursorOffice -DestinationPath dist/CursorOffice.zip
+          python tools/make_icon.py --grok
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name GrokOffice --icon grok_office.ico --add-data "src/index.html;." src/grok_app.py
+          Copy-Item README.md, LICENSE, docs/CONNECT_A_PROJECT.md, "package/Connect Grok Build.bat", "package/Disconnect Grok Build.bat" dist/GrokOffice/
+          Set-Content dist/GrokOffice/VERSION.txt "$env:VERSION" -Encoding utf8
+          Compress-Archive -Force -Path dist/GrokOffice -DestinationPath dist/GrokOffice.zip
           python tools/make_icon.py
           python -m PyInstaller --noconfirm --clean --windowed --onefile --name UsageWidget --distpath dist/UsageWidget --icon office.ico src/usage_widget.py
           Copy-Item README.md, LICENSE dist/UsageWidget/
@@ -229,6 +255,36 @@ jobs:
           if ($state.product -ne 'Cursor') { throw "Wrong office: $($state.product)" }
           if (-not ($state.jobs | Where-Object { $_.id -eq 'ci' })) { throw 'Smoke test failed: no job from the Cursor hook.' }
 
+      - name: Smoke test GrokOffice.exe
+        shell: powershell
+        run: |
+          # The third program, fed as the Grok Build desktop app does on Windows (Windows PowerShell pipes the
+          # JSON into the command, like Cursor) and with a terminal-app event through --grok-hook tui.
+          $exe = Resolve-Path dist/GrokOffice/GrokOffice.exe
+          $env:GROK_OFFICE_PORT = '8797'
+          $server = Start-Process $exe -ArgumentList '--server', '8797' -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 30 -and -not $up; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { Invoke-RestMethod http://127.0.0.1:8797/api/ping | Out-Null; $up = $true } catch {}
+          }
+          if (-not $up) { throw 'The Grok Build office server did not start.' }
+          $event = '{"hook_event_name":"beforeSubmitPrompt","conversation_id":"ci","workspace_roots":["C:/ci"],"prompt":"Write a stored procedure"}'
+          $event | & $exe --grok-hook desktop | Out-Null
+          $tui = '{"hookEventName":"UserPromptSubmit","sessionId":"ci-tui","cwd":"C:/ci","prompt":"Write a stored procedure"}'
+          $tui | & $exe --grok-hook tui | Out-Null
+          for ($i = 0; $i -lt 20; $i++) {
+            $state = Invoke-RestMethod http://127.0.0.1:8797/api/state
+            if (($state.jobs | Where-Object { $_.id -eq 'ci' }) -and ($state.jobs | Where-Object { $_.id -eq 'ci-tui' })) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          Stop-Process -Id $server.Id -Force
+          $state.jobs | Format-Table id, title, area, status | Out-String | Write-Host
+          if ($state.product -ne 'Grok Build') { throw "Wrong office: $($state.product)" }
+          if ($null -ne $state.cost) { throw 'The Grok Build office must have no cost.' }
+          if (-not ($state.jobs | Where-Object { $_.id -eq 'ci' })) { throw 'Smoke test failed: no job from the desktop hook.' }
+          if (-not ($state.jobs | Where-Object { $_.id -eq 'ci-tui' })) { throw 'Smoke test failed: no job from the terminal app hook.' }
+
       - name: Upload ClaudeOffice.zip
         uses: actions/upload-artifact@v4
         with:
@@ -240,6 +296,12 @@ jobs:
         with:
           name: CursorOffice-win-x64
           path: dist/CursorOffice.zip
+
+      - name: Upload GrokOffice.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrokOffice-win-x64
+          path: dist/GrokOffice.zip
 
       - name: Upload UsageWidget.zip
         uses: actions/upload-artifact@v4
@@ -277,6 +339,16 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          name: GrokOffice-win-x64
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: GrokOffice-mac
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
           name: UsageWidget-win-x64
           path: dist
 
@@ -300,9 +372,11 @@ jobs:
 
           **Using Cursor?** `CursorOffice.zip` and `CursorOffice-mac.zip` are the same steps for the Cursor office: run **Connect Cursor**, then open **CursorOffice**.
 
+          **Using Grok Build?** `GrokOffice.zip` and `GrokOffice-mac.zip` are the same steps for the Grok Build office (desktop and terminal apps): run **Connect Grok Build**, then open **GrokOffice**.
+
           **Just want the costs?** `UsageWidget.zip` (Windows) and `UsageWidget-mac.zip` (Mac) are a small always-on-top window with today's Claude tokens and cost and your Cursor spend. Unzip and open **UsageWidget**; it needs no setup and neither office. On a Mac, clear the quarantine flag first, as above; it needs a Python with tkinter.
           EOF
-          gh release create "v$VERSION" dist/ClaudeOffice.zip dist/ClaudeOffice-mac.zip dist/CursorOffice.zip dist/CursorOffice-mac.zip dist/UsageWidget.zip dist/UsageWidget-mac.zip \
+          gh release create "v$VERSION" dist/ClaudeOffice.zip dist/ClaudeOffice-mac.zip dist/CursorOffice.zip dist/CursorOffice-mac.zip dist/GrokOffice.zip dist/GrokOffice-mac.zip dist/UsageWidget.zip dist/UsageWidget-mac.zip \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Claude Office $VERSION" \

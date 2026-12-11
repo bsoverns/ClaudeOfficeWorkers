@@ -6,6 +6,11 @@ that can't block Cursor are hooked (see EVENTS in install_cursor_hooks.py): on a
 hook such as preToolUse, Cursor blocks the action if the output isn't valid JSON, and an
 "allow" could skip an approval you'd otherwise be asked for. Cursor has no async hooks and waits
 for this process, so the post gives up quickly. Always exits 0, even on errors.
+
+The Grok Build terminal app also reads .cursor/hooks.json. Its events belong in the Grok Build office,
+so this hook stays quiet when claude_hook.from_grok_terminal() says the terminal app ran it (assumed
+from Grok Build's docs: GROK_HOOK_EVENT set, CURSOR_VERSION not set; the desktop app always sets
+CURSOR_VERSION).
 """
 from __future__ import annotations
 
@@ -15,7 +20,7 @@ import socket
 import sys
 import time
 
-from claude_hook import read_stdin
+from claude_hook import from_grok_terminal, read_stdin
 
 DEFAULT_PORT = "8778"
 POST_TIMEOUT = 0.5   # same as claude_hook.py: any shorter and a busy PC can lose the event that starts a job
@@ -99,6 +104,8 @@ def main() -> None:
         if not isinstance(p, dict):
             return
         event = str(p.get("hook_event_name") or "")
+        if from_grok_terminal():
+            return   # the Grok Build terminal app: its own office reports it (grok_hook.py)
         out = translate(p, ts)
         if out:
             post(os.environ.get("CURSOR_OFFICE_PORT") or DEFAULT_PORT, json.dumps(out).encode("utf-8"))

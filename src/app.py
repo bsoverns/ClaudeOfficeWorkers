@@ -10,6 +10,7 @@ r"""ClaudeOffice.exe: the whole Claude Office in one program (built by scripts/b
 
 The Cursor office is its own program, CursorOffice.exe: see cursor_app.py, which runs this file's
 main() with cursor=True. That turns its arguments into the --cursor ones below (cursor_args).
+The Grok Build office is a third, GrokOffice.exe (grok_app.py, main(grok=True), grok_args).
 
 Also runs unbuilt: `py src/app.py ...`.
 
@@ -78,6 +79,23 @@ def cursor_args(args: list[str]) -> list[str]:
     return args
 
 
+def grok_args(args: list[str]) -> list[str]:
+    """GrokOffice.exe's arguments as the ones main() knows, so it's always the Grok Build office.
+    --cost-check and the --cursor ones are refused (--grok-refuse <message>), never passed on: the Grok
+    Build office has no cost screen, and the Cursor office is CursorOffice.exe."""
+    if not args:
+        return ["--grok"]
+    if args[0] == "--cost-check":
+        return ["--grok-refuse", "The Grok Build office has no cost check. It has no cost screen."]
+    if args[0].startswith("--cursor"):
+        return ["--grok-refuse", f"GrokOffice.exe doesn't take {args[0]}. Use CursorOffice.exe for the Cursor office."]
+    if args[0] == "--server":
+        return ["--server", "--grok", *args[1:]]
+    if args[0] in ("--hook", "--install"):
+        return ["--grok-" + args[0][2:], *args[1:]]
+    return args
+
+
 def find_browser() -> str | None:
     """Edge (on every Windows 11 PC) or Chrome: both can open a page as its own app window.
     On a Mac: Chrome, Edge, Brave, Chromium or Vivaldi from /Applications or ~/Applications."""
@@ -138,9 +156,14 @@ def run_app() -> None:
             return
 
 
-def main(cursor: bool = False) -> None:
+def main(cursor: bool = False, grok: bool = False) -> None:
     global _has_console, _app_name
     args = sys.argv[1:]
+    if grok:
+        _app_name = "Grok Build Office"
+        args = grok_args(args)
+        if args[:1] == ["cmd"]:     # office.py talks to this office, not the Claude one
+            os.environ["CLAUDE_OFFICE_PORT"] = os.environ.get("GROK_OFFICE_PORT") or "8780"
     if cursor:
         _app_name = "Cursor Office"
         args = cursor_args(args)
@@ -161,16 +184,30 @@ def main(cursor: bool = False) -> None:
         except Exception:
             pass
         sys.exit(0)
+    if args[:1] == ["--grok-refuse"]:
+        _has_console = attach_console()
+        tell(args[1], error=True)
+        sys.exit(1)
+    if args[:1] == ["--grok-hook"]:
+        attach_console()    # for the reply, as with --cursor-hook
+        import grok_hook
+        try:
+            grok_hook.main(args[1] if len(args) > 1 else "")
+        except Exception:
+            pass
+        sys.exit(0)
     if args[:1] == ["--cursor-cost-check"]:
         _has_console = attach_console()
         import server
         tell(server.cursor_cost_report(), "Cursor cost check")
         return
-    if args[:1] in (["--install"], ["--cursor-install"]):
+    if args[:1] in (["--install"], ["--cursor-install"], ["--grok-install"]):
         _has_console = attach_console()
-        is_cursor = args[0] == "--cursor-install"
+        is_cursor, is_grok = args[0] == "--cursor-install", args[0] == "--grok-install"
         if is_cursor:
             import install_cursor_hooks as installer
+        elif is_grok:
+            import install_grok_hooks as installer
         else:
             import install_hooks as installer
         rest = args[1:]
@@ -181,12 +218,18 @@ def main(cursor: bool = False) -> None:
         try:
             tell(installer.install(project, "--uninstall" in rest))
         except Exception as e:
-            tell(f"Couldn't update the {'Cursor hooks' if is_cursor else 'Claude Code settings'}:\n{e}", error=True)
+            what = "Cursor hooks" if is_cursor else "Grok Build hooks" if is_grok else "Claude Code settings"
+            tell(f"Couldn't update the {what}:\n{e}", error=True)
             sys.exit(1)
         return
     if args[:1] == ["--cursor"]:
         import server
         server.use_cursor()
+        run_app()
+        return
+    if args[:1] == ["--grok"]:
+        import server
+        server.use_grok()
         run_app()
         return
     if args[:1] == ["--server"]:
@@ -204,6 +247,9 @@ def main(cursor: bool = False) -> None:
         if cursor:
             import cursor_app
             tell(cursor_app.__doc__ or "")
+        elif grok:
+            import grok_app
+            tell(grok_app.__doc__ or "")
         else:
             tell(__doc__ or "")
         return

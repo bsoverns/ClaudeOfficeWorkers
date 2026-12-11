@@ -10,6 +10,8 @@ Both halves live on the same machine. Each machine gets its own copy.
 
 Using Cursor? It has a separate office and separate hooks: see [Cursor](#cursor) below. The rest of this page is about Claude Code.
 
+Using Grok Build? Cursor is now Grok Build (the name changed on 2026-11-30). Grok Build has its own office. See [Grok Build](#grok-build) below.
+
 Only want your tokens and costs? The [Usage Widget](../README.md#usage-widget) needs none of this: no hooks and no office.
 
 ---
@@ -34,6 +36,40 @@ If you move the folder, connect again. See [Cursor office](../README.md#cursor-o
 `WorkosCursorSessionToken` cookie from cursor.com (F12 → Application → Cookies → `https://cursor.com`, double-click the value,
 Ctrl+C), run `setx CURSOR_SESSION_TOKEN "<the value>"`, and reopen the Cursor office. Step by step, with what to check after:
 [Cursor office → Cost](../README.md#cursor-office). Copy it again when it expires and the screen shows ERROR.
+
+---
+
+## Grok Build
+
+The Grok Build office is a third program, in `GrokOffice.zip` / `GrokOffice-mac.zip`. It uses port 8780. To change the
+port, set `GROK_OFFICE_PORT`. It does not use the Claude Code office or the Cursor office.
+
+| | Standalone app | From source |
+|---|---|---|
+| Connect all projects | `Connect Grok Build.bat` / `.command` | `py src\install_grok_hooks.py` |
+| Disconnect | `Disconnect Grok Build.bat` / `.command` | `py src\install_grok_hooks.py --uninstall` |
+| One project only | `GrokOffice.exe --install --project C:\repo` | `py src\install_grok_hooks.py --project C:\repo` |
+| See the hook JSON only | | `py src\install_grok_hooks.py --print` |
+| Open the office | `GrokOffice.exe` / `GrokOffice.app` | `scripts\start_grok.bat` or `py src\server.py --grok` |
+
+Grok Build has two apps. Connecting sets up both:
+
+- **Desktop app** (Cursor renamed): the installer adds its hooks to `~/.cursor/hooks.json`. It keeps your other hooks.
+- **Terminal app**: the installer writes `~/.grok/hooks/grok-office.json`.
+
+With `--project`, the installer writes `<repo>/.cursor/hooks.json` and `<repo>/.grok/hooks/grok-office.json`. It makes a
+backup of each file before it changes it.
+
+1. With `--project`: in the terminal app, run `/hooks-trust` in the project folder. The terminal app runs the hooks of a project only after you trust it.
+2. With `--project`: do not commit the two files. They contain paths from your PC. Add them to `.gitignore`.
+3. If the office shows nothing, restart Grok Build.
+4. If you move the office folder, connect again.
+
+The Grok Build office has no cost screen. It never connects to the internet.
+
+If you connect the Cursor office and the Grok Build office, both offices show the same desktop app chats. The desktop app
+is Cursor renamed, and Cursor and Grok Build both read `~/.cursor/hooks.json`. The installers tell you when this occurs.
+See [Grok Build office](../README.md#grok-build-office) for more.
 
 ---
 

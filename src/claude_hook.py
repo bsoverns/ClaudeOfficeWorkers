@@ -62,6 +62,14 @@ def agent_meta(p: dict) -> dict:
     return out
 
 
+def from_grok_terminal() -> bool:
+    """True when the Grok Build terminal app ran this hook. Assumed from Grok Build's docs: the terminal
+    app sets GROK_HOOK_EVENT (and the other GROK_* variables) for every hook, and the desktop app (Cursor
+    renamed) always sets CURSOR_VERSION. So a hook that sees GROK_HOOK_EVENT without CURSOR_VERSION came
+    from the terminal app, which has its own office (grok_hook.py). Environment only: no imports, fast."""
+    return bool(os.environ.get("GROK_HOOK_EVENT")) and not os.environ.get("CURSOR_VERSION")
+
+
 def read_stdin() -> bytes:
     """Read all of stdin. In the windowed exe sys.stdin can be None, so fall back to the
     raw Windows handle Claude Code piped in."""
@@ -87,9 +95,11 @@ def read_stdin() -> bytes:
 
 
 def main() -> None:
-    import urllib.request  # here, not at the top: cursor_hook.py imports this file and must start fast
+    import urllib.request  # here, not at the top: cursor_hook.py and grok_hook.py import this file and must start fast
     ts = time.time()  # when the event happened; lets the server ignore late async posts
     raw = read_stdin()
+    if os.environ.get("GROK_HOOK_EVENT"):
+        return  # the Grok Build terminal app loads Claude Code's hooks too; it has its own office (grok_hook.py)
     p = json.loads(raw.decode("utf-8", "replace") or "{}")
     if not isinstance(p, dict) or p.get("cursor_version"):
         return  # Cursor can also load Claude Code's hooks; it has its own office (cursor_hook.py)

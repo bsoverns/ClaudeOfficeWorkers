@@ -2,6 +2,8 @@
 animated office.
 
 Run:   py src/server.py [port]   (or scripts/start.bat)          (default 8777, or env CLAUDE_OFFICE_PORT)
+       py src/server.py --cursor [port]   the Cursor office          (default 8778, or env CURSOR_OFFICE_PORT)
+       py src/server.py --grok [port]     the Grok Build office      (default 8780, or env GROK_OFFICE_PORT)
 Open:  http://127.0.0.1:8777/
 
 Claude Code reports in through claude_hook.py (wired up by install_hooks.py), which
@@ -31,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESOURCES = getattr(sys, "_MEIPASS", HERE)   # where index.html lives (bundled in the exe)
 DEFAULT_PORT = 8777
 CURSOR_PORT = 8778     # the Cursor office: a second process of this same program (--cursor)
+GROK_PORT = 8780       # the Grok Build office: a third (--grok). Not 8779: the usage widget holds that one
 PRODUCT = "Claude"     # which tool this process's office watches; the page shows it in its labels
 CURSOR_USAGE_URL = "https://api.cursor.com/teams/filtered-usage-events"
 CURSOR_SUMMARY_URL = "https://cursor.com/api/usage-summary"     # these two take your Cursor login; undocumented
@@ -974,7 +977,7 @@ class Office:
                 self.lock.wait(max(0.0, deadline - time.time()))
             return {"rev": self.rev, "now": time.time(), "product": PRODUCT, "roster": ROSTER, "stations": STATIONS,
                     "jobs": self._public_jobs(), "recent": self.recent, "usage": USAGE.public(),
-                    "cost": CURSOR_COST.public()}
+                    "cost": CURSOR_COST.public() if PRODUCT == "Cursor" else None}
 
     def reap(self) -> None:
         """Send home jobs that have gone silent (e.g. a session that crashed)."""
@@ -1402,9 +1405,18 @@ def use_cursor() -> None:
     PRODUCT = "Cursor"
 
 
+def use_grok() -> None:
+    """Make this process the Grok Build office, like use_cursor(). It has no cost screen and never
+    goes on the internet: AGENTS.md allows that only for CursorCost, in the Cursor office."""
+    global PRODUCT
+    PRODUCT = "Grok Build"
+
+
 def default_port() -> int:
     if PRODUCT == "Cursor":
         return int(os.environ.get("CURSOR_OFFICE_PORT") or CURSOR_PORT)
+    if PRODUCT == "Grok Build":
+        return int(os.environ.get("GROK_OFFICE_PORT") or GROK_PORT)
     return int(os.environ.get("CLAUDE_OFFICE_PORT") or DEFAULT_PORT)
 
 
@@ -1443,7 +1455,7 @@ def make_server(port: int) -> ThreadingHTTPServer:
     threading.Thread(target=_reaper, daemon=True).start()
     if PRODUCT == "Cursor":
         CURSOR_COST.start()
-    else:
+    elif PRODUCT == "Claude":      # the Grok Build office has neither: Claude's transcripts aren't its own
         threading.Thread(target=_load_todays_usage, daemon=True).start()
     return httpd
 
@@ -1453,6 +1465,9 @@ def main(argv: list[str] | None = None) -> None:
     if "--cursor" in argv:
         argv.remove("--cursor")
         use_cursor()
+    if "--grok" in argv:
+        argv.remove("--grok")
+        use_grok()
     port = int(argv[0]) if argv else default_port()
     httpd = make_server(port)
     print(f"{PRODUCT} Office is open at http://127.0.0.1:{port}/  (Ctrl+C to close)")
