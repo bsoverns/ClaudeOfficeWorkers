@@ -7,6 +7,9 @@ An animated office that shows what Claude Code is doing, so you notice when it's
 have an [office of its own](#cursor-office), running as a separate process. If you only want the numbers, the
 [Usage Widget](#usage-widget) is a small separate window with your Claude tokens and cost and your Cursor spend.
 
+Cursor is now Grok Build. The name changed on 2026-11-30. The Cursor office stays. Grok Build also has its own
+office, the [Grok Build office](#grok-build-office). It is a third, separate process.
+
 ![The office in the Hero HQ theme: heroes and villains on break, eight jobs at their stations, one in the Hero Med Bay and one waiting in the mailroom](docs/images/hero-hq.png)
 
 ## Download
@@ -56,6 +59,24 @@ For macOS 11 or newer. It runs on the Mac's own Python 3.9 or newer (if `python3
 2. Double-click **Connect Cursor.command** (restart Cursor if nothing shows up).
 3. Open **CursorOffice.app**. It uses Chrome, Edge, Brave, Chromium or Vivaldi for its own
    window, or your default browser if none of those is installed.
+
+### For Grok Build
+
+**[⬇ Download GrokOffice.zip (latest)](https://github.com/bsoverns/ClaudeOfficeWorkers/releases/latest/download/GrokOffice.zip)**
+
+For 64-bit Windows. You do not need Python. Unzip it to a folder that stays. Double-click
+**Connect Grok Build.bat** one time. If the office shows nothing, restart Grok Build. Open **GrokOffice.exe**.
+See [Grok Build office](#grok-build-office) for the differences from the other offices.
+
+**[⬇ Download GrokOffice-mac.zip (latest)](https://github.com/bsoverns/ClaudeOfficeWorkers/releases/latest/download/GrokOffice-mac.zip)**
+
+For macOS 11 or newer. It uses the Mac's own Python 3.9 or newer. If `python3` is missing, run
+`xcode-select --install` one time. Unzip it to a folder that stays, for example `/Applications/GrokOffice-mac`. Then:
+
+1. The app is not signed. Clear the download flag one time in Terminal:
+   `xattr -dr com.apple.quarantine /Applications/GrokOffice-mac` (use the path of your folder).
+2. Double-click **Connect Grok Build.command**. If the office shows nothing, restart Grok Build.
+3. Open **GrokOffice.app**.
 
 ### Just the costs: Usage Widget
 
@@ -124,7 +145,8 @@ chair to sit on it.
 
 Everything is drawn in code (no images or libraries) and runs on your own PC: prompts and
 tool activity go only to the local server on `127.0.0.1`, never anywhere else. (The only internet use is the
-[optional Cursor cost check](#cursor-office) in the Cursor office and the [Usage Widget](#usage-widget), and only if you turn it on.)
+[optional Cursor cost check](#cursor-office) in the Cursor office and the [Usage Widget](#usage-widget), and only if you turn it on.
+The Grok Build office never uses the internet.)
 
 ## Cost and privacy
 
@@ -429,7 +451,8 @@ Tip: open it as its own window on a second screen, e.g. `msedge --app=http://127
 
 `scripts\build.bat` builds `dist\ClaudeOffice\ClaudeOffice.exe` and `dist\ClaudeOffice.zip`, and
 `dist\CursorOffice\CursorOffice.exe` and `dist\CursorOffice.zip` for the [Cursor office](#cursor-office) with its own cube icon
-(`scripts\build.bat cursor` builds only that one), and `dist\UsageWidget\UsageWidget.exe` and `dist\UsageWidget.zip` for the [Usage Widget](#usage-widget)
+(`scripts\build.bat cursor` builds only that one), `dist\GrokOffice\GrokOffice.exe` and `dist\GrokOffice.zip` for the
+[Grok Build office](#grok-build-office) (`scripts\build.bat grok` builds only that one), and `dist\UsageWidget\UsageWidget.exe` and `dist\UsageWidget.zip` for the [Usage Widget](#usage-widget)
 (`scripts\build.bat widget` builds only that one). It installs PyInstaller, needed only on the PC that builds. `build/` and `dist/` are
 git-ignored; rebuild rather than committing them.
 
@@ -439,7 +462,7 @@ A build on `main` also copies the widget to `..\@ActiveInProduction\UsageWidget`
 ### Mac app
 
 `scripts/build_mac.sh` builds `dist/ClaudeOffice-mac/ClaudeOffice.app` and
-`dist/ClaudeOffice-mac.zip`, and the same for `CursorOffice` (launcher `package/mac/CursorOffice`) and the [Usage Widget](#usage-widget) (`package/mac/UsageWidget`, which also looks for a Python with `tkinter`). There's no PyInstaller: the app is a small bash launcher
+`dist/ClaudeOffice-mac.zip`, and the same for `CursorOffice` (launcher `package/mac/CursorOffice`), `GrokOffice` (launcher `package/mac/GrokOffice`) and the [Usage Widget](#usage-widget) (`package/mac/UsageWidget`, which also looks for a Python with `tkinter`). There's no PyInstaller: the app is a small bash launcher
 (`package/mac/ClaudeOffice`) that finds `python3` (Homebrew first, then the system one) and runs
 `src/app.py`, which ships inside the app with `index.html`. It runs on any machine with `python3`
 and `zip`. `VERSION=2026.10.20.1 scripts/build_mac.sh` stamps a version. The app takes the same
@@ -461,13 +484,13 @@ the quarantine flag is cleared (see Download).
 `.github/workflows/build.yml` runs on every pull request: it compiles the Python, builds the
 exes with the same steps as `scripts\build.bat`, and smoke-tests them (starts the built server, sends one
 Claude hook event through `ClaudeOffice.exe --hook`, and checks the job arrives with the right
-work area; `UsageWidget` just has to start). A macOS job runs `scripts/build_mac.sh` and the same smoke tests through the apps'
+work area; `GrokOffice` gets one desktop app event and one terminal app event; `UsageWidget` just has to start). A macOS job runs `scripts/build_mac.sh` and the same smoke tests through the apps'
 launchers. The two builds run in parallel and neither waits for the other; all their zips are
 attached to the run as artifacts. When a change is merged to `main`:
 
 1. A first job stamps the version as `YYYY.M.D.<run number>`, for example `2026.10.19.7` (written to `VERSION.txt`).
 2. Once both builds pass, a release job creates a GitHub Release tagged `v<version>` with `ClaudeOffice.zip`,
-   `ClaudeOffice-mac.zip`, `CursorOffice.zip`, `CursorOffice-mac.zip`, `UsageWidget.zip` and `UsageWidget-mac.zip` attached; the release notes are generated from the pull requests merged
+   `ClaudeOffice-mac.zip`, `CursorOffice.zip`, `CursorOffice-mac.zip`, `GrokOffice.zip`, `GrokOffice-mac.zip`, `UsageWidget.zip` and `UsageWidget-mac.zip` attached; the release notes are generated from the pull requests merged
    since the last release, so give PRs clear titles.
 
 `.github/workflows/auto-assign.yml` assigns every new PR to the repository owner.
@@ -498,6 +521,17 @@ CursorOffice.exe --install [--project C:\repo] [--uninstall]
 CursorOffice.exe --hook               what Cursor runs for each event (the installed hooks use --cursor-hook, the same thing)
 CursorOffice.exe --cost-check         what the cost screen finds on this PC (no secrets in it)
 CursorOffice.exe cmd <src\office.py args> e.g. cmd demo, against this office
+```
+
+`GrokOffice.exe` is the same for the Grok Build office, on port 8780. Its zip has `Connect Grok Build.bat` and
+`Disconnect Grok Build.bat`. It has no cost check. It refuses `--cost-check` and the `--cursor` arguments:
+
+```
+GrokOffice.exe                        open the Grok Build office in its own window
+GrokOffice.exe --server [port]        server only, no window
+GrokOffice.exe --install [--project C:\repo] [--uninstall]
+GrokOffice.exe --hook desktop|tui     what Grok Build runs for each event (the installed hooks use --grok-hook, the same thing)
+GrokOffice.exe cmd <src\office.py args> e.g. cmd demo, against this office
 ```
 
 ## Connect Claude Code
@@ -603,7 +637,64 @@ never does any of this; it keeps its own token meter from local transcripts.
 **Cursor can also load Claude Code's hooks** (a third-party hooks feature). If it does, `claude_hook.py`
 sees Cursor's `cursor_version` field and drops the event, so Cursor work stays out of the Claude office.
 
+**The Grok Build terminal app also reads `.cursor/hooks.json`.** `cursor_hook.py` drops an event when
+`GROK_HOOK_EVENT` is set and `CURSOR_VERSION` is not. That means the terminal app ran it. Its sessions go to the
+[Grok Build office](#grok-build-office) only.
+
 Tested with simulated events built from Cursor's hooks docs (`py tests\sim_cursor_hooks.py`) and the built exe through PowerShell, not yet against Cursor itself.
+
+## Grok Build office
+
+Cursor is now Grok Build. The name changed on 2026-11-30. The Cursor office stays as it is. The Grok Build office is a
+third, separate program: `GrokOffice.exe` / `GrokOffice.app`. It has its own port, jobs, window and icon. It works like the
+Cursor office. Its boss has a teal cube for a head, with a white block on top.
+
+| | Grok Build |
+|---|---|
+| Port (env) | 8780 (`GROK_OFFICE_PORT`). Tests use 8792. Port 8779 is not used, because the Usage Widget holds it. |
+| Connect | `Connect Grok Build.bat`, `py src\install_grok_hooks.py` |
+| Disconnect | `Disconnect Grok Build.bat`, `py src\install_grok_hooks.py --uninstall` |
+| Open | `GrokOffice.exe`, `scripts\start_grok.bat` (Mac: `GrokOffice.app`, `python3 src/server.py --grok`) |
+| Hook | `src/grok_hook.py desktop\|tui` (`--grok-hook desktop\|tui`) |
+
+Grok Build has two apps. Each app has its own hook files. The installer connects both:
+
+- **The desktop app** (Cursor renamed) reads `~/.cursor/hooks.json`. The installer adds its entries next to the other
+  entries in that file. It does not change the entries of the Cursor office. It hooks the same five events as the Cursor office.
+- **The terminal app** reads `~/.grok/hooks/*.json`. The installer writes `~/.grok/hooks/grok-office.json`. That whole
+  file belongs to the office. `--uninstall` deletes it. It hooks `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`,
+  `Stop` and `SessionEnd`. It never hooks `PreToolUse`, because that event can block a tool.
+
+`--project C:\path\to\repo` writes `<repo>/.cursor/hooks.json` and `<repo>/.grok/hooks/grok-office.json` instead. The
+terminal app runs the hooks of a project only after you trust the folder. Run `/hooks-trust` in the terminal app to do
+this. Do not commit these two files. They contain paths from your PC. `--print` shows the hooks and changes nothing. The
+installer makes a backup of each file before it changes it.
+
+The hook always exits 0. Its reply is JSON that changes nothing (`{}`, or `{"continue": true}` for the desktop prompt).
+
+**No cost screen and no internet.** The help desk counter has no screens. The Settings panel has no cost checkbox. The
+office never connects to the internet.
+
+**Both offices show desktop chats when both are connected.** The desktop app is Cursor renamed. Cursor and Grok Build
+both read `~/.cursor/hooks.json`. The installers tell you when the file connects both offices.
+
+**One event, one report.** The terminal app also reads `.cursor/hooks.json` and Claude Code's `.claude/settings.json`.
+The terminal app sets `GROK_HOOK_EVENT` for each hook. We assume that the desktop app always sets `CURSOR_VERSION` (not yet checked on Grok Build). So:
+
+- The office's desktop entry stays quiet when `GROK_HOOK_EVENT` is set and `CURSOR_VERSION` is not. The terminal entry
+  reports that event.
+- `cursor_hook.py` does the same. The Cursor office does not get terminal sessions.
+- `claude_hook.py` stays quiet when `GROK_HOOK_EVENT` is set. The Claude office does not get Grok Build sessions.
+
+The office reads the fields of the terminal app in camelCase (`hookEventName`, `sessionId`, `toolName`, `toolInput`). The
+docs do not give all the fields and tool names. The hook tries the usual names (for example `bash`, `read_file`,
+`edit_file`) and changes them to names that the speech bubbles know.
+
+On Windows, the shell of the terminal app is not known. It can be cmd, sh or PowerShell. So the terminal command
+uses forward slashes. A path with a space changes to its short 8.3 name, with no quotes. If the path has no 8.3 name, or on a Mac,
+the path is in quotes.
+
+Tested with simulated events built from Grok Build's hooks docs (`py tests\sim_grok_hooks.py`), not yet against Grok Build itself.
 
 ## Test from a command prompt
 
@@ -704,25 +795,31 @@ src/                     the program
   install_hooks.py       adds/removes the hooks in ~/.claude/settings.json or a project's settings.local.json
   cursor_hook.py         Cursor hook: translates events for the Cursor office; replies with harmless JSON, always exits 0
   install_cursor_hooks.py  adds/removes the hooks in ~/.cursor/hooks.json or a project's .cursor/hooks.json
+  grok_hook.py           Grok Build hook (desktop and terminal apps): translates events for the Grok Build office; always exits 0
+  install_grok_hooks.py  adds/removes the Grok Build hooks: ~/.cursor/hooks.json and ~/.grok/hooks/grok-office.json
   office.py              command-line control for testing
   app.py                 entry point of the standalone exe and the Mac app (window, --hook, --install, cmd)
   cursor_app.py          the same for CursorOffice.exe and CursorOffice.app: runs app.py as the Cursor office
+  grok_app.py            the same for GrokOffice.exe and GrokOffice.app: runs app.py as the Grok Build office
   usage_widget.py        UsageWidget.exe: the small cost window, using Usage and CursorCost from server.py
 scripts/                 scripts you run
   start.bat              starts the server and opens the page
   start_cursor.bat       the same for the Cursor office (port 8778)
-  build.bat              builds ClaudeOffice.exe, CursorOffice.exe and UsageWidget.exe in dist/, each with its zip
+  start_grok.bat         the same for the Grok Build office (port 8780)
+  build.bat              builds ClaudeOffice.exe, CursorOffice.exe, GrokOffice.exe and UsageWidget.exe in dist/, each with its zip
   copy_widget.ps1        run by build.bat on main: copies the widget to ..\@ActiveInProduction\UsageWidget
-  build_mac.sh           builds ClaudeOffice.app, CursorOffice.app and UsageWidget.app in dist/, each with its zip
+  build_mac.sh           builds ClaudeOffice.app, CursorOffice.app, GrokOffice.app and UsageWidget.app in dist/, each with its zip
 package/                 shipped inside the zips next to the exe
   Connect Claude Code.bat, Disconnect Claude Code.bat   (ClaudeOffice.zip)
   Connect Cursor.bat, Disconnect Cursor.bat, Check Cursor Cost.bat   (CursorOffice.zip)
+  Connect Grok Build.bat, Disconnect Grok Build.bat   (GrokOffice.zip)
   mac/                   the Mac apps' launchers, Info.plist and the same Connect/Disconnect files as .command
 tools/
-  make_icon.py           draws office.ico for the build (office.icns with --icns; the Cursor cube with --cursor)
+  make_icon.py           draws office.ico for the build (office.icns with --icns; the Cursor cube with --cursor; the Grok Build cube with --grok)
 tests/
   sim_hooks.py           simulated sessions through the hook against a test office on port 8790
   sim_cursor_hooks.py    simulated Cursor chats, the installer and PowerShell piping against a test office on port 8791
+  sim_grok_hooks.py      simulated Grok Build chats (both apps), the installer and the shells against a test office on port 8792
   sim_usage_widget.py    the widget's numbers on made-up transcripts, with no window or internet
 docs/
   CONNECT_A_PROJECT.md   setup for a new PC, global or per-project, with a paste-in prompt

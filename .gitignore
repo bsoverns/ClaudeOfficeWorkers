@@ -10,6 +10,8 @@ office.ico
 office.icns
 cursor_office.ico
 cursor_office.icns
+grok_office.ico
+grok_office.icns
 
 # Backups install_hooks.py writes next to a settings file
 *.bak-office-*

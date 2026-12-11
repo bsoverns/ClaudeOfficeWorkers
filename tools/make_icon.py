@@ -1,6 +1,7 @@
 """Draws office.ico (Claude's orange starburst) at the repo root, standard library only. Run by scripts/build.bat.
 With --icns it draws office.icns for the Mac app instead (run by scripts/build_mac.sh).
-With --cursor it draws cursor_office.ico / .icns: the Cursor office's cube and pointer, as on its page (CUBE_SVG in index.html)."""
+With --cursor it draws cursor_office.ico / .icns: the Cursor office's cube and pointer, as on its page (CUBE_SVG in index.html).
+With --grok it draws grok_office.ico / .icns: the Grok Build office's teal cube and block (GROK_SVG in index.html)."""
 import math
 import os
 import struct
@@ -14,6 +15,12 @@ CUBE = (   # (color, points), last on top, in the 64x64 frame centred on 0,0
     ((0x2A, 0x2E, 0x35), ((-26, -15), (0, 0), (0, 30), (-26, 15))),
     ((0x17, 0x19, 0x1D), ((26, -15), (26, 15), (0, 30), (0, 0))),
     ((0xF4, 0xF5, 0xF7), ((-11, -12), (13, -1), (2, 2), (-1, 14))),
+)
+GROK = (
+    ((0x14, 0xB8, 0xA6), ((0, -30), (26, -15), (0, 0), (-26, -15))),
+    ((0x0F, 0x76, 0x6E), ((-26, -15), (0, 0), (0, 30), (-26, 15))),
+    ((0x13, 0x4E, 0x4A), ((26, -15), (26, 15), (0, 30), (0, 0))),
+    ((0xF0, 0xFD, 0xFA), ((0, -23), (12, -16), (0, -9), (-12, -16))),
 )
 
 
@@ -43,8 +50,12 @@ def starburst(x: float, y: float) -> tuple | None:
     return COLOR if inside(x, y) else None
 
 
-def cube(x: float, y: float) -> tuple | None:
-    return next((c for c, pts in reversed(CUBE) if in_polygon(x, y, pts)), None)
+def cube(x: float, y: float, shape: tuple = CUBE) -> tuple | None:
+    return next((c for c, pts in reversed(shape) if in_polygon(x, y, pts)), None)
+
+
+def grok_cube(x: float, y: float) -> tuple | None:
+    return cube(x, y, GROK)
 
 
 def png(size: int, paint=starburst) -> bytes:
@@ -78,7 +89,9 @@ def icns(name: str, paint) -> None:
 
 
 def main() -> None:
-    name, paint = ("cursor_office", cube) if "--cursor" in sys.argv[1:] else ("office", starburst)
+    args = sys.argv[1:]
+    name, paint = (("cursor_office", cube) if "--cursor" in args else ("grok_office", grok_cube) if "--grok" in args
+                   else ("office", starburst))
     if "--icns" in sys.argv[1:]:
         icns(name, paint)
         return

@@ -16,4 +16,5 @@
 *.plist text eol=lf
 package/mac/ClaudeOffice text eol=lf
 package/mac/UsageWidget text eol=lf
+package/mac/GrokOffice text eol=lf
 *.icns binary
