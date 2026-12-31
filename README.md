@@ -177,6 +177,14 @@ pick yet the office opens in Might & Mayhem.
   Theme menu or on the clock-in screen, but it stays in the code as the base every theme maps onto:
   its 12 station slots (`STA`, `STATION_ORDER`) are what the other themes re-skin. A saved Classic
   pick opens Might & Mayhem instead. (In the browser console, `setTheme('classic')` still shows it.)
+- **Game Studio** (game development): a small video game studio. The staff are streamers in gaming headsets, pixel
+  artists in berets, VR testers in goggles and a motion-capture crew in dotted suits (nobody's turban or hijab gets
+  a beret or a VR strap). Stations are the Design Wall, Game Engine, Gameplay Code (a runner that really jumps its crates),
+  Bug Hunt, 3D Modeling (a vase that flips between solid and wireframe), Level Editor (tiles fill in as they work),
+  Sound Studio, Pixel Art (the canvas paints itself a pixel at a time), the Boss Fight against SCOPE CREEP, the
+  Playtest Lab, the Render Farm and Release Day. A pixel sunset out the window, a slime chasing a coin over the patio;
+  the boss wears a headset, and the break room talk turns to release dates and fishing. All its sprites (`GSP` in
+  `index.html`) are original.
 - **Sci-Fi Station**: the staff become astronauts, aliens (including xenomorph-style ones), robots, cyborgs and space wizards with laser
   swords; stations are Mission Control, Orbital Cloud, Wormhole, Hull Breach, Data Core,
   Launch Pad, Engine Room, Xeno Lab, Alien Nest, Simulation Deck, Robot Bay and Cargo Bay.
@@ -296,6 +304,7 @@ footprints so nobody walks differently. Troubleshooting room / meeting room / ma
 |---|---|---|---|
 | Classic Office | help desk | whiteboard and table | pigeonholes |
 | Dev Shop | on-call war room, red alert lamps, incident graph | stand-up with a kanban board and sticky notes | merge queue of PR envelopes and a CI light |
+| Game Studio | debug room with a "CONTINUE?" countdown and a duck in a headset | jam room with a board-game prototype whose pawns take turns, gaming chairs and hi-scores | save point: shelves of floppy disks and a floating crystal |
 | Sci-Fi Station | repair bay with a sparking panel and a force field | bridge with a holo planet | cargo teleporter pad and pods |
 | Haunted House | seance desk with a crystal ball and candles | candlelit banquet table | raven post with wax-sealed letters and a coffin crate |
 | Neon City | hacker den with neon terminals | holo-conference with a pulsing neon table | drone drop-off pad with glowing parcels |

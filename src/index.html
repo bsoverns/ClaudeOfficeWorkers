@@ -138,7 +138,7 @@
     <h2>Settings</h2>
     <div class="controls">
       <label>Theme <select id="optTheme" name="office-theme" autocomplete="off">
-        <option value="dev">Dev Shop</option>
+        <option value="dev">Dev Shop</option><option value="gamedev">Game Studio (game development)</option>
         <option value="scifi">Sci-Fi Station</option><option value="horror">Haunted House</option>
         <option value="cyber">Neon City (cyberpunk)</option><option value="xmas">North Pole (Christmas)</option>
         <option value="pirate">Pirate Cove</option><option value="stone">Stone Age</option>
@@ -198,6 +198,7 @@ py src\office.py demo</pre>
   <p>Pick a theme to clock in. (Browsers only allow sound after a click, and the chime is how you'll hear that <span id="clockInName">Claude</span> is done.)</p>
   <div class="themes">
     <button class="theme" data-theme="dev"><b>💻 Dev Shop</b><span>Azure DevOps, Azure Portal, GitHub, SQL Server, Python, the QA Test Lab…</span></button>
+    <button class="theme" data-theme="gamedev"><b>🎮 Game Studio</b><span>A small game studio: streamers, pixel artists, VR testers and a motion-capture crew. The Game Engine, the Level Editor, Bug Hunt, the Playtest Lab, the Boss Fight, Release Day…</span></button>
     <button class="theme" data-theme="scifi"><b>🚀 Sci-Fi Station</b><span>Astronauts, aliens and space wizards with laser swords. Mission Control, the Wormhole, the Launch Pad…</span></button>
     <button class="theme" data-theme="horror"><b>🎃 Haunted House</b><span>Dracula, Frankenstein, the Wolfman, mummies, witches, skeletons and ghosts. The Crypt, the Cauldron, the Dungeon…</span></button>
     <button class="theme" data-theme="xmas"><b>🎄 North Pole</b><span>Christmas at Santa's workshop: elves, Santa and Mrs. Claus, reindeer (one with a very red nose), gingerbread people, snowmen and ugly sweaters. The Nice List, the Cookie Kitchen, the Yeti Cave, Gift Wrapping…</span></button>
@@ -674,6 +675,14 @@ const XMAS_BANTER = [
   ['Anyone want fruitcake?', 'Has anyone EVER wanted fruitcake?', "This one's been regifted since 1987.", 'Vintage, {a}.'],
   ['Did the elves unionize yet?', 'They want dental and shorter hats.', 'The hats ARE very tall.', 'Solidarity, {a}.'],
 ];
+const GAMEDEV_BANTER = [
+  ['Is the game fun yet?', 'The menu is VERY fun.', '{b}, that is just the menu.', 'It has a great bounce, {a}.'],
+  ['How long until release?', 'Two weeks.', 'You said that two weeks ago.', 'And I meant it, {a}.'],
+  ['What if we add fishing?', 'No fishing.', 'Every great game has fishing.', "...Small pond. That's it, {a}."],
+  ['I named it final_v2.', 'Where is final_v3?', 'Inside final_FINAL.', 'Use version control, {a}. Please.'],
+  ['The physics broke again.', 'Did a barrel fly into space?', 'All of them did.', 'Ship it. The players will love it, {a}.'],
+  ['A tester got stuck for ten minutes.', 'On the boss?', 'On the options menu.', "That's phase one, {a}."],
+];
 const PIRATE_BANTER = [
   ['Who drank all the grog?', 'Define "all".', '{b}, it was a full barrel.', 'It was a long sprint, {a}.'],
   ["Why can't pirates finish the alphabet?", 'They get lost at C.', "That's awful, {b}.", "Arrr you sure? I've got more."],
@@ -806,6 +815,7 @@ const TV_CHAT = {
 // extra couch lines for one show in one theme (mixed in with TV_CHAT); only the robot shop has any
 const TV_THEME_CHAT = { robots: {
   dev: ['Six weeks for new Date()?', 'Who wrote the firmware? No tests.', 'That clock needed a microservice.', 'Ship it, Dad. SHIP IT.'],
+  gamedev: ['Final boss energy.', 'That throw needs hit-stop.', 'Great ragdoll physics.', 'He should add fishing.'],
   scifi: ['Never teach it to want things.', "That's how the uprising starts.", 'Keep it away from the airlock controls.', 'First it tells time. Then it ENDS time.'],
   horror: ['It moved. I swear it moved.', 'Its eyes follow you around the room...', 'Ask it what hour we die.', 'A clock that talks? Nope. Nope.'],
   cyber: ["Cute. My arm's newer than that bot.", 'Unchipped chrome? So retro.', 'My toaster has more RAM.', 'Just jack it into the net already.'],
@@ -3587,7 +3597,203 @@ const FANTASY = {
     },
     tick() {} },
 };
-for (const set of [DEV, SCIFI, HORROR, CYBER, XMAS, PIRATE, STONE, HERO, FANTASY]) STATION_ORDER.forEach(id => {
+// ---- Game Studio theme: the same 12 slots as the departments of a small video game studio ------
+// Pixel sprites are drawn from rows of palette letters (a space is see-through); every sprite here is original.
+function pix(x, y, s, rows, pal, flip) {
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = pal[row[flip ? row.length - 1 - i : i]]; if (c) R(x + i * s, y + j * s, s + 0.15, s + 0.15, c); } });
+}
+const GSP = {
+  hero: [[' ooooo ', 'ossesse', 'osssss ', ' ttttt ', 'sttttts', ' pp pp ', ' b   b '], [' ooooo ', 'ossesse', 'osssss ', ' ttttt ', 'sttttts', '  ppp  ', '  bbb  ']],   // two run frames
+  heroPal: { o: '#7c2d12', s: '#fcd9b6', e: '#111827', t: '#0ea5e9', p: '#1e3a8a', b: '#111827' },
+  slime: ['  gggg  ', ' gggggg ', 'ggeggegg', 'gggggggg', 'gggmmggg', 'gggggggg'],
+  bug: ['a    a', ' abba ', 'bebbeb', 'abbbba', ' bbbb ', 'a a  a'],
+  boss: ['h        h', 'hh rrrr hh', ' rrrrrrrr ', ' ryyrryyr ', ' ryyrryyr ', ' rrrrrrrr ', 'rrwrwwrwrr', 'r rrrrrr r', 'r rr  rr r', '  rr  rr  '],
+  heart: [' r r ', 'rrrrr', 'rrrrr', ' rrr ', '  r  '],
+};
+const gCoin = (x, y, r, t) => { E(x, y, r * Math.abs(Math.cos(t * 3)) + 0.6, r, '#ca8a04'); E(x, y, (r - 1.2) * Math.abs(Math.cos(t * 3)) + 0.3, r - 1.2, '#fde047'); };
+const GAMEDEV = {
+  workbench: { label: 'DESIGN WALL', name: 'the Design Wall', tint: '#e8e2f4', anim: 'type', sit: true, dx: 80,
+    lines: ['But is it fun?', 'Core loop: jump, collect, regret.', 'Cutting that feature. Sorry.', 'One more mechanic...'],
+    draw(x, y, t, on) {
+      RR(x + 146, y + 28, 86, 82, 3, '#c49a6c', '#8a6a45', 2); TXT('CORE LOOP', x + 189, y + 36, 'bold 6.5px system-ui', '#3b2417');
+      const n = [[189, 50], [214, 74], [189, 96], [164, 74]], hot = on ? Math.floor(t * 0.8) % 4 : -1;
+      n.forEach(([ax, ay], i) => { const [bx, by] = n[(i + 1) % 4]; L(x + ax, y + ay, x + bx, y + by, i === hot ? '#dc2626' : '#7f1d1d', i === hot ? 2 : 1); });
+      ['PLAY', 'EARN', 'BUILD', 'FAIL'].forEach((w, i) => { const [ax, ay] = n[i]; RR(x + ax - 12, y + ay - 8, 24, 16, 1, ['#fde047', '#86efac', '#93c5fd', '#fca5a5'][i], i === hot ? '#111' : null, 1.2); TXT(w, x + ax, y + ay + 0.5, 'bold 6px system-ui', '#1f2937'); });
+      deskSit(x, y); monitor(x, y, '#f8fafc');
+      R(x + 104, y + 86, 34, 5, '#7c3aed'); TXT('GDD v27', x + 106, y + 88.8, 'bold 4.5px system-ui', '#fff', 'left');
+      for (let i = 0; i < 4; i++) R(x + 106, y + 94 + i * 3.4, (on && i === 3 ? (t * 9) % 28 : 12 + (i * 9) % 17), 1.4, i ? '#94a3b8' : '#334155');
+      for (let i = 0; i < 3; i++) RR(x + 166 + i * 21, y + 150, 13, 13, 2, ['#ef4444', '#f8fafc', '#2563eb'][i]);   // playtest dice
+      for (let i = 0; i < 3; i++) { C(x + 169.5 + i * 21, y + 153.5, 1.2, i === 1 ? '#111' : '#fff'); C(x + 175.5 + i * 21, y + 159.5, 1.2, i === 1 ? '#111' : '#fff'); }
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.35) popText(x + 130, y + 78, ['💡 idea!', 'Fun? ✓', 'Cut it.', '+1 mechanic'], '#6d28d9'); } },
+  forge: { label: 'GAME ENGINE', name: 'the Game Engine', tint: '#cbd3df', anim: 'point',
+    lines: ['Dragging it into the scene...', 'Why is it at 0, 0, 0?', 'Gravity is back on. Oops.', 'It compiles! Ship it!'],
+    draw(x, y, t, on) {
+      RR(x + 98, y + 28, 134, 96, 4, '#1b1b1f'); R(x + 102, y + 32, 126, 88, '#2b2d33');
+      R(x + 102, y + 32, 126, 9, '#3a3d45'); poly([x + 160, y + 34, x + 160, y + 39, x + 165, y + 36.5], on ? '#4ade80' : '#94a3b8'); R(x + 169, y + 34, 1.8, 5, '#94a3b8'); R(x + 172, y + 34, 1.8, 5, '#94a3b8');
+      R(x + 104, y + 43, 24, 75, '#23252a'); ['Scene', ' Camera', ' Light', ' Cube', ' Player'].forEach((s, i) => { if (i === 3) R(x + 104, y + 44 + i * 8, 24, 7, '#1d4ed8'); TXT(s, x + 106 + (i ? 3 : 0), y + 48 + i * 8, '4.8px system-ui', '#d1d5db', 'left'); });
+      g.save(); g.beginPath(); g.rect(x + 130, y + 43, 68, 75); g.clip(); R(x + 130, y + 43, 68, 75, '#4b5563'); R(x + 130, y + 85, 68, 33, '#374151');
+      for (let i = -4; i <= 4; i++) L(x + 164 + i * 5, y + 85, x + 164 + i * 22, y + 118, 'rgba(255,255,255,.14)', 0.8);
+      for (const yy of [89, 96, 106]) L(x + 130, y + yy, x + 198, y + yy, 'rgba(255,255,255,.14)', 0.8);
+      const a = on ? t * 0.9 : 0.6, cx = x + 164, cy = y + 80, v = [];                 // a spinning cube
+      for (const h of [-1, 1]) for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2; v.push([cx + Math.cos(q) * 17, cy + h * 11 + Math.sin(q) * 6]); }
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if (v[i][1] + v[j][1] > 2 * (cy - 11)) poly([...v[i], ...v[j], ...v[j + 4], ...v[i + 4]], shade('#f59e0b', -0.05 - 0.22 * Math.abs(Math.cos(a + i * Math.PI / 2 + 0.8)))); }
+      poly([...v[0], ...v[1], ...v[2], ...v[3]], '#fbbf24');
+      L(cx, cy, cx + 26, cy + 5, '#ef4444', 1.6); L(cx, cy, cx, cy - 30, '#22c55e', 1.6); L(cx, cy, cx - 20, cy + 14, '#3b82f6', 1.6); g.restore();
+      R(x + 200, y + 43, 26, 75, '#23252a'); ['X', 'Y', 'Z'].forEach((s, i) => { TXT(s, x + 204, y + 50 + i * 9, 'bold 5px system-ui', ['#ef4444', '#22c55e', '#3b82f6'][i]); R(x + 208, y + 46.5 + i * 9, 16, 6, '#111318'); TXT((Math.sin(a + i) * 9).toFixed(1), x + 216, y + 50 + i * 9, '4.5px monospace', '#e5e7eb'); });
+      for (let i = 0; i < 4; i++) { R(x + 203, y + 80 + i * 8, 20, 1.5, '#4b5563'); C(x + 206 + hh(i + (on ? Math.floor(t) : 0)) % 15, y + 80.7 + i * 8, 1.8, '#d1d5db'); }
+      R(x + 150, y + 124, 5, 34, '#4b5563'); R(x + 180, y + 124, 5, 34, '#4b5563'); R(x + 140, y + 156, 55, 4, '#374151');
+      TXT(on ? '60 FPS' : 'PAUSED', x + 214, y + 114, 'bold 5px monospace', on ? '#4ade80' : '#fbbf24');
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.28) popText(x + 165, y + 60, ['▶ Play', 'Build OK', 'Saved scene', 'Snap!'], '#fbbf24'); } },
+  dairy: { label: 'GAMEPLAY CODE', name: 'Gameplay Code', tint: '#d9ecd8', anim: 'type', sit: true, dx: 80,
+    lines: ['Coyote time: 0.1 seconds.', 'Jump feels floaty.', 'if (onGround) jump();', 'Who multiplied by deltaTime twice?'],
+    draw(x, y, t, on) {
+      RR(x + 144, y + 28, 90, 78, 4, '#1f2937'); g.save(); g.beginPath(); g.rect(x + 148, y + 32, 82, 70); g.clip();
+      R(x + 148, y + 32, 82, 70, '#7dd3fc'); const off = on ? (t * 26) % 40 : 0;
+      for (let i = 0; i < 3; i++) { const cx = x + 148 + ((i * 38 + 90 - off * 0.3) % 100) - 8; RR(cx, y + 42 + i * 5, 16, 5, 2, '#f0f9ff'); }
+      for (let i = -1; i < 4; i++) { const bx = x + 148 + i * 40 - off; R(bx, y + 90, 40, 12, '#92400e'); R(bx, y + 88, 40, 4, '#4ade80'); R(bx + 26, y + 80, 8, 8, '#a16207'); R(bx + 27, y + 81, 6, 2, '#facc15'); gCoin(bx + 30, y + 58, 3.2, t); }
+      const ph = on ? (off + 4) / 40 : 0, air = on ? Math.max(0, Math.sin(ph * Math.PI)) * 22 : 0;    // the runner hops each crate
+      pix(x + 168, y + 74 - air, 2, GSP.hero[on && air < 3 ? Math.floor(t * 8) % 2 : 0], GSP.heroPal);
+      TXT('SCORE ' + String(on ? Math.floor(t * 10) % 10000 : 0).padStart(4, '0'), x + 152, y + 37, 'bold 5.5px monospace', '#0c4a6e', 'left'); g.restore();
+      deskSit(x, y); monitor(x, y, '#0f172a');
+      for (let i = 0; i < 5; i++) R(x + 106 + (i % 3) * 3, y + 88 + i * 4, 8 + hh(i + (on ? Math.floor(t * 1.5) : 0)) % 17, 1.6, ['#c084fc', '#4ade80', '#fbbf24', '#7dd3fc'][i % 4]);
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.35) popText(x + 130, y + 78, ['+100', 'JUMP!', '1-UP', 'x2 combo'], '#15803d'); } },
+  valet: { label: 'BUG HUNT', name: 'the Bug Hunt', tint: '#f3d9cf', anim: 'fix',
+    lines: ["It's not a bug, it's a speedrun strat.", 'Fell through the floor again.', 'Fixed one, found three.', 'Why is he T-posing?'],
+    draw(x, y, t, on) {
+      poly([x + 98, y + 40, x + 146, y + 40, x + 150, y + 160, x + 94, y + 160], '#4c1d95'); RR(x + 98, y + 30, 48, 14, 3, '#facc15'); TXT('GLITCH', x + 122, y + 37.5, 'bold 7px system-ui', '#4c1d95');   // the cabinet that won't behave
+      R(x + 102, y + 50, 40, 36, '#020617'); g.save(); g.beginPath(); g.rect(x + 102, y + 50, 40, 36); g.clip();
+      for (let i = 0; i < 6; i++) { const k = hh(i + Math.floor(t * (on ? 9 : 1)) * 7); R(x + 102 + k % 30, y + 50 + i * 6, 6 + k % 18, 4, ['#ff2bd6', '#22d3ee', '#a3e635', '#facc15'][k % 4]); }
+      if (Math.floor(t * 1.5) % 3) { R(x + 104, y + 62, 36, 11, '#1d4ed8'); TXT('ERROR 0xOOPS', x + 122, y + 68, 'bold 4.8px monospace', '#fff'); } g.restore();
+      poly([x + 98, y + 92, x + 146, y + 92, x + 150, y + 104, x + 94, y + 104], '#6d28d9'); C(x + 108, y + 97, 3, '#ef4444'); L(x + 108, y + 97, x + 108, y + 91, '#ddd', 1.5); C(x + 128, y + 98, 2.4, '#22c55e'); C(x + 137, y + 98, 2.4, '#facc15');
+      R(x + 106, y + 116, 32, 34, '#1e1b4b'); L(x + 112, y + 122, x + 124, y + 134, '#ef4444', 1.4); L(x + 124, y + 134, x + 118, y + 145, '#3b82f6', 1.4); C(x + 124, y + 134, 1.6, on && Math.sin(t * 20) > 0 ? '#fde047' : '#475569');
+      RR(x + 160, y + 30, 70, 40, 3, '#0f172a'); TXT('OPEN BUGS', x + 195, y + 39, 'bold 6.5px system-ui', '#94a3b8'); TXT(String(99 + Math.floor(t / 7) % 28), x + 195, y + 56, 'bold 17px monospace', '#f87171');
+      for (let i = 0; i < 4; i++) { const q = on ? t * (0.7 + i * 0.13) + i * 2 : i * 1.7, bx = x + 190 + Math.cos(q) * 30, by = y + 116 + Math.sin(q * 1.4) * 28; pix(bx - 6, by - 6, 2, GSP.bug, { a: '#14532d', b: ['#22c55e', '#ef4444', '#a855f7', '#f59e0b'][i], e: '#fff' }); }
+      RR(x + 176, y + 156, 34, 18, 2, '#92400e'); R(x + 176, y + 156, 34, 4, '#78350f'); TXT('BUG JAR', x + 193, y + 167, 'bold 6px system-ui', '#fde68a');
+    },
+    tick(x, y, w, dt, t) {
+      if (hitCross(w, Math.sin(t * 6))) for (let i = 0; i < 6; i++) puff(x + 122, y + 122, { kind: 'spark', vx: rand(-80, 80), vy: rand(-110, -20), ay: 300, life: 0.4, color: pick(['#ffd23f', '#22d3ee', '#ff2bd6']) });
+      if (Math.random() < dt * 0.3) popText(x + 190, y + 92, ['SQUASH!', 'Repro ✓', "Won't fix", 'Feature!'], '#b91c1c');
+    } },
+  bakery: { label: '3D MODELING', name: '3D Modeling', tint: '#f3e0c8', anim: 'type', sit: true, dx: 80,
+    lines: ['Extrude. Extrude. Undo.', 'Too many polygons.', 'The normals are flipped.', 'Every rig needs three elbows, right?'],
+    draw(x, y, t, on) {
+      RR(x + 146, y + 28, 88, 96, 4, '#393939'); R(x + 150, y + 32, 80, 88, '#484848');
+      for (let i = 0; i < 6; i++) L(x + 150 + i * 16, y + 32, x + 150 + i * 16, y + 120, 'rgba(255,255,255,.06)', 0.8); for (let i = 0; i < 6; i++) L(x + 150, y + 36 + i * 16, x + 230, y + 36 + i * 16, 'rgba(255,255,255,.06)', 0.8);
+      const prof = [[-26, 5], [-19, 12], [-9, 9], [0, 17], [12, 17], [22, 9], [27, 13]], a = on ? t * 0.8 : 0.4, S = 10, cx = x + 190, cy = y + 74;   // a lathe-turned vase, solid then wireframe
+      const p = (r, i) => { const q = a + i * TAU / S; return [cx + Math.cos(q) * prof[r][1], cy + prof[r][0] + Math.sin(q) * prof[r][1] * 0.28]; }, solid = !on || (t % 8) > 4;
+      for (let r = 0; r < prof.length - 1; r++) for (let i = 0; i < S; i++) {
+        const front = Math.sin(a + (i + 0.5) * TAU / S) > 0; if (solid && !front) continue;
+        const A = p(r, i), B = p(r, i + 1), Q = p(r + 1, i + 1), D = p(r + 1, i);
+        if (solid) poly([...A, ...B, ...Q, ...D], shade('#fb923c', -0.05 - 0.2 * Math.abs(Math.cos(a + (i + 0.5) * TAU / S + 0.7))));
+        else { const c = front ? '#fdba74' : 'rgba(253,186,116,.25)'; L(...A, ...B, c, 0.8); L(...A, ...D, c, 0.8); if (front) C(A[0], A[1], 1, '#fff'); }
+      }
+      TXT(solid ? 'SOLID' : 'WIRE', x + 154, y + 38, 'bold 5.5px system-ui', '#fdba74', 'left'); TXT('tris ' + (on ? 900 + Math.floor(t * 13) % 9000 : 128), x + 226, y + 115, '5px monospace', '#d1d5db', 'right');
+      deskSit(x, y); monitor(x, y, '#3a3a3a'); poly([x + 121, y + 90, x + 131, y + 95, x + 121, y + 100, x + 111, y + 95], '#fb923c'); poly([x + 111, y + 95, x + 121, y + 100, x + 121, y + 106, x + 111, y + 101], '#c2410c'); poly([x + 131, y + 95, x + 121, y + 100, x + 121, y + 106, x + 131, y + 101], '#9a3412');
+      R(x + 176, y + 156, 40, 5, '#57534e'); E(x + 186, y + 150, 7, 6, '#d6d3d1'); C(x + 186, y + 140, 5.5, '#d6d3d1'); L(x + 202, y + 156, x + 206, y + 140, '#a16207', 2);     // a clay maquette and a tool
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.3) popText(x + 130, y + 78, ['Extrude!', 'Ctrl+Z', 'UVs ✓', '+2k tris'], '#c2410c'); } },
+  garden: { label: 'LEVEL EDITOR', name: 'the Level Editor', tint: '#d5ecd4', anim: 'pack',
+    lines: ['Placing the hidden room.', 'Needs one more spike.', 'Players will never find this.', 'The tutorial teaches nothing. Perfect.'],
+    draw(x, y, t, on) {
+      RR(x + 96, y + 28, 138, 92, 4, '#14251a'); const map = ['...............', '.......c.......', '..c...###...c..', '.###.......###.', '.......s.......', '...##.###.##..f', 'gggggg...gggggg', 'dddddd^^^dddddd'], s = 8.6;
+      const n = map.length * 15, shown = on ? Math.floor((t * 14) % (n + 45)) : n;
+      map.forEach((row, j) => { for (let i = 0; i < 15; i++) {
+        const cx = x + 100.5 + i * s, cy = y + 40 + j * s; R(cx, cy, s - 0.6, s - 0.6, '#1c3323'); if (i * map.length + j > shown) continue;       // tiles fill in column by column
+        const c = row[i]; if (c === '#') { R(cx, cy, s - 0.6, s - 0.6, '#b45309'); R(cx, cy, s - 0.6, 2, '#f59e0b'); } else if (c === 'g') { R(cx, cy, s, s, '#92400e'); R(cx, cy, s, 3, '#4ade80'); } else if (c === 'd') R(cx, cy, s, s, '#78350f');
+        else if (c === '^') poly([cx, cy + s - 1, cx + s / 2, cy + 1, cx + s - 1, cy + s - 1], '#cbd5e1'); else if (c === 'c') gCoin(cx + 4, cy + 4, 3, t); else if (c === 'f') { L(cx + 2, cy + s, cx + 2, cy - 5, '#e5e7eb', 1.2); poly([cx + 2, cy - 5, cx + 9, cy - 2, cx + 2, cy + 1], '#ef4444'); } else if (c === 's') pix(cx, cy + 1.5, 1.1, GSP.slime, { g: '#a855f7', e: '#fff', m: '#3b0764' });
+      } });
+      TXT('LEVEL 1-3', x + 102, y + 34.5, 'bold 6px monospace', '#86efac', 'left'); TXT(on && shown < n ? 'EDITING' : 'SAVED', x + 229, y + 34.5, 'bold 5.5px system-ui', on && shown < n ? '#fbbf24' : '#4ade80', 'right');
+      RR(x + 98, y + 132, 134, 34, 3, '#4b5563'); R(x + 98, y + 132, 134, 4, '#6b7280');                    // the tile palette bench
+      ['#b45309', '#4ade80', '#cbd5e1', '#facc15', '#a855f7', '#38bdf8'].forEach((c, i) => { const lift = on && Math.floor(t * 1.2) % 6 === i ? 5 : 0; RR(x + 104 + i * 21, y + 141 - lift, 16, 16, 2, c, 'rgba(0,0,0,.35)', 1); R(x + 106 + i * 21, y + 143 - lift, 12, 3, 'rgba(255,255,255,.35)'); });
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.3) popText(x + 165, y + 128, ['+ tile', 'Secret room 🤫', 'Checkpoint ✓', 'Spikes!'], '#166534'); } },
+  pizza: { label: 'SOUND STUDIO', name: 'the Sound Studio', tint: '#e5dcf0', anim: 'dial',
+    lines: ['More cowbell.', 'That explosion is me biting a carrot.', 'The boss theme slaps.', 'Quiet, please. Recording.'],
+    draw(x, y, t, on) {
+      R(x + 96, y + 28, 138, 52, '#312e81'); for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) poly([x + 98 + i * 15, y + 30 + j * 16, x + 111 + i * 15, y + 30 + j * 16, x + 104.5 + i * 15, y + 44 + j * 16], (i + j) % 2 ? '#3730a3' : '#4338ca');   // foam wall
+      RR(x + 128, y + 36, 74, 34, 3, '#020617', '#64748b', 1);
+      for (let i = 0; i < 24; i++) { const h = on ? 3 + Math.abs(Math.sin(t * 5 + i * 0.9) * Math.sin(t * 2.3 + i * 0.4)) * 24 : 3; R(x + 132 + i * 2.8, y + 53 - h / 2, 1.9, h, i < 12 ? '#22d3ee' : '#f472b6'); }
+      RR(x + 206, y + 31, 24, 11, 2, on ? '#dc2626' : '#450a0a'); TXT('ON AIR', x + 218, y + 37, 'bold 5.5px system-ui', on ? '#fff' : '#7f1d1d');
+      for (const sx of [100, 208]) { RR(x + sx, y + 48, 22, 36, 2, '#111827'); const b = on ? Math.abs(Math.sin(t * 8)) * 1.2 : 0; C(x + sx + 11, y + 56, 4, '#374151'); C(x + sx + 11, y + 71, 8 + b, '#374151'); C(x + sx + 11, y + 71, 3, '#9ca3af'); }
+      RR(x + 98, y + 92, 134, 66, 5, '#1f2937'); poly([x + 98, y + 92, x + 232, y + 92, x + 226, y + 86, x + 104, y + 86], '#374151');
+      for (let i = 0; i < 8; i++) { const cx = x + 108 + i * 14.5, v = on ? (Math.sin(t * (1 + i * 0.17) + i) + 1) / 2 : 0.5; C(cx, y + 100, 3.4, '#64748b'); L(cx, y + 100, cx + Math.cos(v * 5) * 3, y + 100 + Math.sin(v * 5) * 3, '#fde68a', 1.2);
+        R(cx - 1, y + 110, 2, 38, '#0b1220'); RR(cx - 4.5, y + 112 + v * 28, 9, 6, 1.5, ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8'][i % 4]); }
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 1.1) puff(x + rand(110, 220), y + 46, { kind: 'text', text: pick(['♪', '♫', '♬']), vy: -20, vx: rand(-10, 10), life: 1.5, color: pick(['#22d3ee', '#f472b6', '#6d28d9']), font: 'bold 12px system-ui' }); if (Math.random() < dt * 0.15) popText(x + 165, y + 84, ['BOOM', 'pew pew', 'splat', 'Mastered ✓'], '#6d28d9'); } },
+  easel: { label: 'PIXEL ART', name: 'Pixel Art', tint: '#f6dbe6', anim: 'paint',
+    lines: ['One pixel to the left.', 'Eight frames for a blink.', 'Only sixteen colors. I can do this.', 'Is it a rock or a potato?'],
+    draw(x, y, t, on) {
+      L(x + 116, y + 160, x + 128, y + 92, '#92400e', 3); L(x + 180, y + 160, x + 168, y + 92, '#92400e', 3); R(x + 102, y + 122, 92, 5, '#78350f');
+      RR(x + 104, y + 30, 88, 92, 2, '#fff', '#92400e', 3); for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) R(x + 108 + i * 8, y + 36 + j * 8, 8, 8, (i + j) % 2 ? '#f1f5f9' : '#e2e8f0');
+      const art = [GSP.slime, GSP.hero[0], GSP.boss][Math.floor(t / 9) % 3], pal = { ...GSP.heroPal, g: '#22c55e', m: '#14532d', h: '#fef3c7', r: '#dc2626', y: '#fde047', w: '#fff', e: '#111827' };   // paints itself a pixel at a time
+      const w0 = art[0].length, total = w0 * art.length, k = on ? Math.floor(((t % 9) / 7) * total) : total, ox = x + 108 + Math.floor((10 - w0) / 2) * 8, oy = y + 36 + Math.floor((10 - art.length) / 2) * 8;
+      art.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (pal[row[i]] && j * w0 + i <= k) R(ox + i * 8, oy + j * 8, 8, 8, pal[row[i]]); });
+      if (on && k < total) RR(ox + (k % w0) * 8, oy + Math.floor(k / w0) * 8, 8, 8, 0, null, '#ec4899', 1.6);
+      RR(x + 202, y + 34, 30, 82, 3, '#334155'); ['#111827', '#f8fafc', '#dc2626', '#f97316', '#fde047', '#22c55e', '#0ea5e9', '#1e3a8a', '#a855f7', '#ec4899', '#92400e', '#fcd9b6'].forEach((c, i) => R(x + 205 + (i % 2) * 13, y + 38 + Math.floor(i / 2) * 12.5, 11, 10, c));
+      for (let i = 0; i < 4; i++) { RR(x + 200 + (i % 2) * 17, y + 128 + Math.floor(i / 2) * 18, 15, 15, 1, '#fff', i === (on ? Math.floor(t * 5) % 4 : 0) ? '#ec4899' : '#cbd5e1', 1.4); pix(x + 202 + (i % 2) * 17, y + 131 + Math.floor(i / 2) * 18 + (i % 2), 1.4, GSP.slime, { g: '#22c55e', e: '#fff', m: '#14532d' }); }   // animation frames
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.3) popText(x + 148, y + 26, ['+1 pixel', 'Frame 7/8', 'So crisp', 'Undo undo'], '#be185d'); } },
+  lumber: { label: 'BOSS FIGHT', name: 'the Boss Fight', tint: '#241a2e', anim: 'scared',
+    lines: ['It has a SECOND phase?!', 'Scope Creep regenerates!', "Dodge the 'quick question'!", 'I forgot to save...'],
+    draw(x, y, t, on) {
+      RR(x + 96, y + 26, 138, 158, 8, '#120b1d'); for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) R(x + 100 + i * 22 + (j % 2) * 8, y + 60 + j * 14, 18, 11, 'rgba(255,255,255,.035)');
+      R(x + 96, y + 148, 138, 28, '#2e1f3f'); for (let i = 0; i < 9; i++) R(x + 98 + i * 15, y + 148, 13, 3, '#4c3566');
+      TXT('SCOPE CREEP', x + 172, y + 36, 'bold 8px monospace', '#fca5a5'); const hp = on ? 1 - ((t * 0.07) % 0.8) : 1;
+      RR(x + 122, y + 42, 100, 7, 1, '#000', '#e5e7eb', 1); R(x + 123.5, y + 43.5, 97 * hp, 4, hp < 0.45 ? '#ef4444' : '#f59e0b'); for (let i = 1; i < 5; i++) R(x + 122 + i * 20, y + 42, 1, 7, '#000');
+      const sc = on ? 5.4 + Math.sin(t * 2) * 0.25 : 5.2, hop = on ? Math.abs(Math.sin(t * 1.7)) * 5 : 0, hit = on && (t % 3) < 0.14;
+      E(x + 186, y + 152, 26 - hop, 4, 'rgba(0,0,0,.45)'); pix(x + 186 - sc * 5, y + 149 - hop - sc * 10, sc, GSP.boss, hit ? { h: '#fff', r: '#fff', y: '#fff', w: '#fff' } : { h: '#fef3c7', r: hp < 0.45 ? '#dc2626' : '#9333ea', y: '#fde047', w: '#fff' });
+      for (const fx of [104, 228]) { R(x + fx - 1.5, y + 86, 3, 14, '#78350f'); flame(x + fx, y + 86, 0.75, t + fx); }
+      if (on) { const k = (t * 0.7) % 1; C(x + 160 - k * 50, y + 116 + k * 18, 3.6, '#fb923c'); C(x + 160 - k * 50, y + 116 + k * 18, 1.8, '#fef08a'); }
+      for (let i = 0; i < 3; i++) pix(x + 100 + i * 12, y + 164, 1.9, GSP.heart, { r: i < (on ? 3 - Math.floor(t / 5) % 3 : 3) ? '#ef4444' : '#3f3f46' });
+      TXT('PHASE ' + (hp < 0.45 ? '2' : '1'), x + 212, y + 169, 'bold 6.5px monospace', '#c4b5fd');
+    },
+    tick(x, y, w, dt) {
+      if (Math.random() < dt * 0.6) popText(x + rand(165, 205), y + 92, ['-10', '-25', 'CRIT!', 'MISS', '+1 feature'], '#fde047');
+      if (Math.random() < dt * 0.12) popText(w.x + 8, w.y - 66, ['eek!', 'dodge!', 'nope nope'], '#fff');
+    } },
+  lab: { label: 'PLAYTEST LAB', name: 'the Playtest Lab', tint: '#cfe5ea', anim: 'dial',
+    lines: ['Tester went left. Everyone goes left.', "They skipped the tutorial.", 'They found the secret room first.', 'They said "one more run"!'],
+    draw(x, y, t, on) {
+      RR(x + 104, y + 28, 92, 62, 4, '#111827'); g.save(); g.beginPath(); g.rect(x + 108, y + 32, 84, 54); g.clip(); R(x + 108, y + 32, 84, 54, '#0f172a');
+      for (let i = 0; i < 14; i++) C(x + 108 + ((hh(i) % 84) - (on ? t * (6 + i % 3 * 6) : 0) % 84 + 84) % 84, y + 32 + hh(i + 30) % 54, i % 3 ? 0.6 : 1.1, '#e2e8f0');
+      const sy = y + 58 + (on ? Math.sin(t * 2.1) * 14 : 0); poly([x + 116, sy - 5, x + 131, sy, x + 116, sy + 5, x + 120, sy], '#38bdf8'); C(x + 115, sy, 1.5 + (on ? Math.abs(Math.sin(t * 25)) * 1.6 : 0), '#fb923c');
+      if (on) for (let i = 0; i < 3; i++) R(x + 132 + ((t * 90 + i * 20) % 60), sy - 0.8, 6, 1.6, '#fde047');
+      for (let i = 0; i < 3; i++) { const ex = x + 178 - (on ? (t * 12 + i * 9) % 30 : i * 9); pix(ex, y + 38 + i * 15, 1.6, GSP.bug, { a: '#fca5a5', b: '#ef4444', e: '#fff' }); } g.restore();
+      R(x + 144, y + 90, 12, 5, '#374151'); R(x + 112, y + 95, 76, 5, '#6b7280'); R(x + 116, y + 100, 4, 18, '#4b5563'); R(x + 180, y + 100, 4, 18, '#4b5563');
+      RR(x + 202, y + 30, 30, 58, 2, '#a16207'); R(x + 204, y + 36, 26, 49, '#fff'); R(x + 211, y + 28, 12, 5, '#78716c'); const f = on ? Math.floor(t * 0.7) % 5 : 5;
+      ['FUN', 'EASY', 'LOST', 'AGAIN'].forEach((s, i) => { TXT(s, x + 207, y + 43 + i * 11, 'bold 5px system-ui', '#334155', 'left'); TXT(i < f ? (i === 2 ? '✗' : '✓') : '·', x + 226, y + 43 + i * 11, 'bold 7px system-ui', i === 2 ? '#dc2626' : '#16a34a'); });
+      RR(x + 118, y + 134, 66, 18, 7, '#0f766e'); RR(x + 114, y + 126, 74, 14, 6, '#14b8a6'); R(x + 122, y + 152, 5, 8, '#134e4a'); R(x + 175, y + 152, 5, 8, '#134e4a');       // the tester's couch
+      L(x + 98, y + 144, x + 118, y + 150, '#111', 1.2); RR(x + 196, y + 134, 34, 18, 8, '#e5e7eb', '#9ca3af', 1); R(x + 201, y + 142, 8, 2.4, '#111827'); R(x + 203.8, y + 139.2, 2.4, 8, '#111827'); C(x + 220, y + 140, 1.8, '#ef4444'); C(x + 224, y + 144, 1.8, '#3b82f6'); C(x + 216, y + 144, 1.8, '#22c55e'); C(x + 220, y + 148, 1.8, '#facc15');
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.3) popText(x + 150, y + 122, ['GG!', 'One more run', 'Rage quit', 'High score!'], '#0f766e'); } },
+  servers: { label: 'RENDER FARM', name: 'the Render Farm', tint: '#bfc6d8', anim: 'type', sit: true, dx: 80,
+    lines: ['Baking the lighting...', 'Compiling 14,000 shaders.', 'Frame 212 of 1,440.', 'The fans are the soundtrack now.'],
+    draw(x, y, t, on) {
+      STA.servers.draw(x, y, t, on);
+      RR(x + 100, y + 30, 40, 46, 3, '#0b1220', '#64748b', 1); const k = on ? (t * 0.09) % 1 : 1, rows = 9;                          // the picture resolves tile by tile
+      for (let j = 0; j < rows; j++) for (let i = 0; i < 8; i++) if ((j * 8 + i) / (rows * 8) < k) R(x + 104 + i * 4, y + 33 + j * 3.6, 4.1, 3.7, (i - 4) ** 2 + (j - 4) ** 2 < 6 ? shade('#f97316', (3 - i - j * 0.5) * 0.05) : j > 5 ? '#334155' : mix('#1e3a8a', '#7dd3fc', j / 6));
+      R(x + 104, y + 69, 32, 3, '#1e293b'); R(x + 104, y + 69, 32 * k, 3, k < 1 ? '#22d3ee' : '#4ade80');
+    },
+    tick(x, y, w, dt) { if (Math.random() < dt * 0.25) popText(x + 172, y + 30, ['Frame ✓', 'Baked!', 'Shaders…', '🔥 98°C'], '#e2e8f0'); } },
+  packing: { label: 'RELEASE DAY', name: 'Release Day', tint: '#f3e6b8', anim: 'pack',
+    lines: ['Gold master. Do NOT touch it.', 'Day-one patch is ready.', 'Uploading the final_FINAL build.', 'Trailer goes live at noon!'],
+    draw(x, y, t, on) {
+      R(x + 96, y + 114, 100, 10, '#4b5563'); R(x + 96, y + 112, 100, 3, '#374151'); for (let i = 0; i < 7; i++) C(x + 102 + i * 15, y + 124, 3, '#9ca3af'); R(x + 100, y + 126, 4, 28, '#555'); R(x + 186, y + 126, 4, 28, '#555');
+      for (let i = 0; i < 3; i++) { const bx = on ? x + 97 + ((t * 24 + i * 29) % 86) : x + 104 + i * 29; RR(bx, y + 90, 16, 22, 1.5, ['#2563eb', '#dc2626', '#16a34a'][i], 'rgba(0,0,0,.35)', 1); R(bx + 2, y + 93, 12, 5, '#fff'); pix(bx + 3.5, y + 101, 1.2, GSP.slime, { g: '#fde047', e: '#111', m: '#111' }); }   // boxed copies
+      for (const [bx, by] of [[200, 134], [214, 134], [207, 112]]) { RR(x + bx, y + by, 13, 21, 1.5, ['#dc2626', '#2563eb', '#16a34a'][bx % 3], 'rgba(0,0,0,.35)', 1); R(x + bx + 2, y + by + 3, 9, 5, '#fff'); }
+      const a = t * (on ? 1.6 : 0.2), cx = x + 126, cy = y + 56; C(cx, cy, 23, '#ca8a04'); C(cx, cy, 21.5, '#fde047'); g.globalAlpha = 0.55; for (const q of [a, a + Math.PI]) { g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 21, q, q + 0.5); g.closePath(); g.fillStyle = '#fff'; g.fill(); } g.globalAlpha = 1; C(cx, cy, 6.5, '#ca8a04'); C(cx, cy, 4, '#f3e6b8'); TXT('GOLD', cx, cy - 13, 'bold 6px system-ui', '#854d0e');   // the gold master
+      RR(x + 158, y + 30, 74, 46, 3, '#0f172a'); TXT('LAUNCH IN', x + 195, y + 39, 'bold 6px system-ui', '#94a3b8'); const s = on ? 59 - Math.floor(t) % 60 : 0; TXT(on ? '00:' + String(s).padStart(2, '0') : 'LIVE!', x + 195, y + 53, 'bold 14px monospace', on ? '#fbbf24' : '#4ade80');
+      for (let i = 0; i < 5; i++) TXT('★', x + 173 + i * 11, y + 68, '9px system-ui', i < (on ? Math.floor(t * 1.5) % 6 : 5) ? '#facc15' : '#334155');
+    },
+    tick(x, y, w, dt) {
+      if (Math.random() < dt * 0.3) popText(x + 146, y + 84, ['SHIPPED!', '★★★★★', 'v1.0', 'Patch 1.0.1'], '#a16207');
+      if (Math.random() < dt * 1.5) puff(x + rand(100, 225), y + 32, { vy: rand(10, 30), vx: rand(-12, 12), life: 1.6, size: 2, color: pick(['#ef4444', '#facc15', '#22c55e', '#38bdf8']) });
+    } },
+};
+for (const set of [DEV, GAMEDEV, SCIFI, HORROR, CYBER, XMAS, PIRATE, STONE, HERO, FANTASY]) STATION_ORDER.forEach(id => {
   const c = STA[id], d = set[id];
   d.id = id; d.x0 = c.x0; d.y0 = c.y0;
   d.spot = { x: c.x0 + (d.dx || 78), y: c.y0 + 150, face: 'right', area: c.spot.area, pose: d.sit ? 'sit' : 'stand', by: null };
@@ -3600,6 +3806,8 @@ for (const set of [DEV, SCIFI, HORROR, CYBER, XMAS, PIRATE, STONE, HERO, FANTASY
 const THEMES = {
   classic: { name: 'Classic Office', stations: STA },
   dev: { name: 'Dev Shop', stations: DEV },
+  gamedev: { name: 'Game Studio', stations: GAMEDEV, costumes: ['streamer', 'pixelartist', 'vrdev', 'mocap'], wash: ['#4c1d95', 0.05],
+    decor: () => decorGamedev(), labels: { trouble: 'DEBUG ROOM', mail: 'SAVE POINT' } },
   scifi: { name: 'Sci-Fi Station', stations: SCIFI, swaps: { 5: 'cyborg', 9: 'cyborg', 12: 'robot', 15: 'robot' }, costumes: ['astronaut', 'alien', 'wizard'], wash: ['#10205a', 0.14], decor: () => decorScifi() },
   horror: { name: 'Haunted House', stations: HORROR,
     swaps: { 2: 'demon', 7: 'zombie', 8: 'slime', 10: 'pumpkin', 11: 'demon', 12: 'slime', 14: 'pumpkin', 15: 'zombie' }, costumes: ['dracula', 'frank', 'wolf', 'mummy', 'witch', 'skeleton', 'ghost'], wash: ['#2a0b3d', 0.22], decor: () => decorHorror() },
@@ -3894,6 +4102,11 @@ function drawPerson(Lk, x, y, st) {
     if (Lk.capeSign && pose !== 'chair') capeSign(Lk.capeSign, ty + 15);   // below long hair and the hijab, between the arms
   }
   if (Lk.wings && back) wing(ty, [-1, 1]);
+  if (Lk.pixelTee && !back) pix(side ? -2.5 : -4, ty + 6, 1, GSP.slime, { g: Lk.pixelTee, e: '#fff', m: '#111827' });   // Game Studio: a slime on the shirt
+  if (Lk.mocap) {                         // motion-capture suit: seams and tracking dots
+    L(0, ty + 2, 0, ty + 20, '#3f3f46', 0.8);
+    for (const [mx, my] of side ? [[-2, 4], [2, 9], [-1, 15], [2, 19]] : [[-5.5, 4], [5.5, 4], [0, 8], [-5, 13], [5, 13], [0, 18]]) { C(mx, ty + my, 1.5, Lk.mocap); C(mx - 0.4, ty + my - 0.4, 0.5, '#94a3b8'); }
+  }
   if (Lk.robot && !back) {                // robot chest panel with blinking lights
     RR(side ? -3 : -5, ty + 5, side ? 7 : 10, 8, 1.5, '#2b3340');
     for (let i = 0; i < 3; i++) C((side ? -1 : -2.5) + i * (side ? 2 : 2.5), ty + 9, 0.9, Math.floor(T * 3 + i + (Lk.id || 0)) % 3 ? '#22d3ee' : '#f43f5e');
@@ -4384,6 +4597,22 @@ function costumeTop(Lk, view, hy, side) {
     poly([-8.5, hy - 6, 8.5, hy - 6, 6 + tip, hy - 19, 10 + tip, hy - 23], Lk.elfHat);
     R(-9, hy - 8.5, 18, 3, Lk.elfHat === '#c0392b' ? '#2f8f46' : '#c0392b'); C(10.5 + tip, hy - 23.5, 1.9, '#facc15');
   }
+  if (Lk.mocap) for (const [mx, my] of view === 'side' ? [[-4, -8], [2, -9], [6, 3]] : [[-6, -7], [0, -9.5], [6, -7]].concat(view === 'back' ? [] : [[-5.5, 4], [5.5, 4]])) C(mx, hy + my, 1.2, Lk.mocap);   // face markers
+  if (Lk.beret) {                          // artist's beret, tipped to one side
+    g.save(); g.translate(0, hy - 7.5); g.rotate(-0.16); E(-1, -1, 11, 4.6, Lk.beret); E(-1, -2.4, 8, 3.4, shade(Lk.beret, 0.1)); R(-8, 1.4, 15, 1.8, shade(Lk.beret, -0.15)); L(-1, -5.5, 0, -8, Lk.beret, 1.4); g.restore();
+  }
+  if (Lk.headset) {                        // gaming headset with a mic boom
+    const hs = Lk.headset;
+    if (view === 'side') { L(-0.5, hy - 10.5, -0.5, hy - 2, '#18181b', 2.4); C(-0.5, hy + 0.5, 4, '#18181b'); C(-0.5, hy + 0.5, 2.2, hs); L(1, hy + 3.5, 7.5, hy + 5.5, '#18181b', 1.1); C(8, hy + 5.5, 1.3, hs); }
+    else { g.beginPath(); g.arc(0, hy - 0.5, 10.3, Math.PI, 0); g.strokeStyle = '#18181b'; g.lineWidth = 2.4; g.stroke();
+      for (const s of [-1, 1]) { RR(s * 10 - 2.2, hy - 3.5, 4.4, 8, 2, '#18181b'); R(s * 10.6 - 0.8, hy - 1.5, 1.6, 4, hs); }
+      if (view !== 'back') { L(-9.5, hy + 4, -3.5, hy + 6.2, '#18181b', 1.1); C(-3, hy + 6.2, 1.3, hs); } }
+  }
+  if (Lk.vrSet) {                          // VR goggles; the player can't see you
+    if (Lk.vrStrap) R(-9.2, hy - 3.2, 18.4, 2.2, '#374151');
+    if (view === 'side') RR(2, hy - 4.6, 9.5, 7.6, 2, Lk.vrSet, '#6b7280', 0.7);
+    else if (view !== 'back') { RR(-8, hy - 4.6, 16, 7.8, 2.4, Lk.vrSet, '#6b7280', 0.7); for (const e of [-3.6, 3.6]) C(e, hy - 0.7, 1.1, Math.sin(T * 4 + (Lk.id || 0)) > 0 ? '#22d3ee' : '#0e7490'); }
+  }
   if (Lk.beanie) {                         // knit beanie with a pompom
     g.beginPath(); g.arc(0, hy - 2, 9.6, Math.PI, 0); g.closePath(); g.fillStyle = Lk.beanie; g.fill();
     R(-10, hy - 4, 20, 3.5, shade(Lk.beanie, -0.2)); C(0, hy - 12.5, 3, '#f8fafc');
@@ -4737,6 +4966,14 @@ function dress(L0, kind, id) {
         cape: p.cape, capeLining: shade(p.cape, -0.22), capeSign: kind, boots: kind === 'hero' ? shade(p.cape, -0.15) : '#111827',
         emblem: p.power, emblemC: p.fx, heroBelt: kind === 'hero' ? '#facc15' : '#3f3f46', heroMask: p.mask,
         cowl: cowl ? p.mask : null, hairStyle: cowl ? 'none' : L0.hairStyle, beard: cowl ? false : L0.beard }); break; }
+    // ---- Game Studio. No beret, cap or VR strap over a turban or hijab.
+    case 'streamer': { const c = ['#a855f7', '#22c55e', '#f43f5e', '#0ea5e9'][(id >> 2) % 4];
+      Object.assign(o, { shirt: ['#27272a', '#3b0764', '#1e293b'][id % 3], pants: '#374151', plaid: false, skirt: false, pixelTee: c, headset: c }); break; }
+    case 'mocap': Object.assign(o, { shirt: '#18181b', pants: '#18181b', plaid: false, skirt: false, glasses: false, mocap: ['#f8fafc', '#a3e635'][(id >> 2) % 2] }); break;
+    case 'pixelartist': Object.assign(o, { shirt: '#f1f5f9', stripes: ['#be185d', '#1e293b'][(id >> 2) % 2], plaid: false,
+      beret: covered ? null : ['#dc2626', '#111827', '#7c3aed'][(id >> 2) % 3] }); break;
+    case 'vrdev': Object.assign(o, { shirt: ['#0f766e', '#b45309', '#1d4ed8'][(id >> 2) % 3], plaid: false, glasses: false, pixelTee: '#fde047',
+      vrSet: ['#e5e7eb', '#1f2937'][(id >> 2) % 2], vrStrap: !covered }); break;
     case 'fantasy': Object.assign(o, { plaid: false }, fanLook(L0, id, covered)); break;
   }
   return o;
@@ -4795,6 +5032,18 @@ function decorCyber() {
     g.moveTo(x, y); g.lineTo(x - 3, y + 12);
   }
   g.stroke(); g.restore();
+}
+// Game Studio: a pixel sunset in the boss's window, an arcade sign, and a slime chasing a coin over the patio
+function decorGamedev() {
+  windowScene('#312e81', '#e5e7eb', () => {
+    ['#4c1d95', '#86198f', '#be185d', '#f97316'].forEach((c, i) => R(670, 42 + i * 10, 116, 12, c));
+    for (let j = -4; j <= 4; j++) { const hw = Math.floor(Math.sqrt(20 - j * j) * 1) * 3; R(728 - hw, 58 + j * 3, hw * 2, 3.2, '#fde047'); }
+    for (let i = 0; i < 15; i++) { const h = 4 + (hh(i + 5) % 4) * 4; R(670 + i * 8, 84 - h, 8.2, h, i % 2 ? '#1e1b4b' : '#312e81'); }
+  });
+  neonSign('INSERT COIN', 120, 652, '#facc15', Math.floor(T * 1.2) % 2 === 0);
+  for (let i = 0; i < 3; i++) pix(212 + i * 17, 645, 2.4, GSP.heart, { r: '#ef4444' });
+  const k = (T * 24) % 520, right = k < 260, sx = 34 + (right ? k : 520 - k), hop = Math.abs(Math.sin(T * 5)) * 9;
+  E(sx + 8, 727, 9 - hop * 0.3, 2.4, 'rgba(0,0,0,.22)'); pix(sx, 713 - hop, 2, GSP.slime, { g: '#22c55e', e: '#fff', m: '#14532d' }, !right); gCoin(sx + (right ? 30 : -14), 712 + Math.sin(T * 3) * 2, 5, T);
 }
 function decorXmas() {
   windowScene('#0d1b3a', '#e2e8f0', () => {
@@ -5346,7 +5595,7 @@ function startTalk() {
   if (!pairs.length) return;
   const [a, b] = pick(pairs);
   const rival = THEME === 'hero' && isVillain(a) !== isVillain(b);      // a hero and a villain: they bicker (and may duel)
-  const list = rival && Math.random() < 0.85 ? HERO_BANTER : THEME === 'xmas' ? BANTER.concat(XMAS_BANTER, XMAS_BANTER) : THEME === 'pirate' ? BANTER.concat(PIRATE_BANTER, PIRATE_BANTER)
+  const list = rival && Math.random() < 0.85 ? HERO_BANTER : THEME === 'xmas' ? BANTER.concat(XMAS_BANTER, XMAS_BANTER) : THEME === 'pirate' ? BANTER.concat(PIRATE_BANTER, PIRATE_BANTER) : THEME === 'gamedev' ? BANTER.concat(GAMEDEV_BANTER, GAMEDEV_BANTER)
     : THEME === 'stone' ? BANTER.concat(STONE_BANTER, STONE_BANTER) : THEME === 'fantasy' ? BANTER.concat(FAN_BANTER, FAN_BANTER)
     : THEME === 'dev' && CAST.on && awayFromBobs(a) && awayFromBobs(b) ? BANTER.concat(DEV_NERVOUS, DEV_NERVOUS) : BANTER;
   const c = pick(workers.filter(w => w !== a && w !== b)) || null;
@@ -7260,6 +7509,10 @@ function drawBoss() {
   if (THEME === 'scifi') {           // the boss's space helmet
     g.globalAlpha = 0.18; C(x, hy, 19, '#cfe8ff'); g.globalAlpha = 1;
     g.beginPath(); g.arc(x, hy, 19, 0, TAU); g.strokeStyle = '#e6eef7'; g.lineWidth = 1.8; g.stroke(); E(x, hy + 17, 12, 3, '#c9ced6');
+  } else if (THEME === 'gamedev') {  // the studio head's gaming headset
+    g.beginPath(); g.arc(x, hy, 16, Math.PI * 1.02, -0.06); g.strokeStyle = '#18181b'; g.lineWidth = 3; g.stroke();
+    for (const s of [-1, 1]) { RR(x + s * 15 - 3, hy - 5, 6, 11, 3, '#18181b'); R(x + s * 15.8 - 1, hy - 2.5, 2, 6, '#22c55e'); }
+    L(x - 14, hy + 5, x - 6, hy + 8.5, '#18181b', 1.4); C(x - 5.5, hy + 8.5, 1.6, '#22c55e');
   } else if (THEME === 'cyber') {    // an AR visor in Neon City
     RR(x - 9, hy - 4, 18, 5, 2, '#0b1020'); g.globalAlpha = 0.4; RR(x - 9.5, hy - 4.5, 19, 6, 2, '#ff2bd6'); g.globalAlpha = 1;
     L(x - 6, hy - 2.5, x + 6, hy - 2.5, '#22d3ee', 0.9);
@@ -7658,6 +7911,64 @@ THEMES.dev.rooms = {
     fx() {                                                              // the CI light cycles red / amber / green
       const a = Math.floor(T / 1.5) % 3;
       ['#ef4444', '#f59e0b', '#22c55e'].forEach((c, i) => { if (i === a) { g.globalAlpha = 0.4; C(1310, 66 + i * 14, 9, c); g.globalAlpha = 1; } C(1310, 66 + i * 14, 4.5, i === a ? c : shade(c, -0.6)); });
+    },
+  },
+};
+
+// ---- Game Studio: the debug room, the jam room, the save point --------------------------
+THEMES.gamedev.rooms = {
+  trouble: {
+    serving: 'CONTINUES USED',
+    back() {
+      roomShell('trouble', '#1e1b2e', '#2a2640', fCheck('rgba(255,255,255,.03)'));
+      R(980, 24, 306, 3, '#ef4444');
+      roomSign(1130, 36, 200, 24, ['GAME OVER? · DEBUG ROOM'], '#0b0814', '#fca5a5', '#ef4444', 12);
+      RR(988, 54, 66, 34, 3, '#1d4ed8', '#93c5fd', 1.2); TXT(':(', 1000, 71, 'bold 13px monospace', '#fff'); TXT('IT WORKED', 1031, 66, 'bold 6px monospace', '#fff'); TXT('IN THE EDITOR', 1031, 76, 'bold 5px monospace', '#fff');
+      RR(1168, 52, 114, 38, 3, '#0b0814', '#4c4470', 1.5);
+      RR(1252, 206, 22, 40, 3, '#c0392b'); R(1256, 214, 14, 6, '#fff');
+    },
+    fx() {
+      TXT('CONTINUE?', 1202, 65, 'bold 9px monospace', '#fde047'); TXT(String(9 - Math.floor(T) % 10), 1262, 71, 'bold 24px monospace', '#ef4444');
+      if (Math.sin(T * 5) > -0.3) TXT('INSERT COFFEE', 1207, 80, 'bold 7px monospace', '#e5e7eb');
+    },
+    counter() {
+      counterBase('#4c4470', '#322c50', '#a855f7', '#0b0814', 'HELP', '#fde047', '?', '#a855f7');
+      for (const mx of [1010, 1186]) { logScreen(mx, 120, 64, 46, '#f87171', '#fbbf24', '#0b0814'); R(mx + 28, 166, 8, 14, '#475569'); R(mx + 18, 178, 28, 4, '#475569'); }
+    },
+    duck(x, y) { g.beginPath(); g.arc(x, y - 17, 9.5, Math.PI, 0); g.strokeStyle = '#18181b'; g.lineWidth = 2; g.stroke(); for (const s of [-1, 1]) RR(x + s * 9 - 2, y - 19, 4, 7, 2, '#a855f7'); },   // a tiny headset
+  },
+  meeting: {
+    tbd: 'NEXT PLAYTEST: TBD',
+    back() {
+      roomShell('meeting', '#312e81', '#3b3564', fGrid('rgba(255,255,255,.05)', 22));
+      R(322, 680, 289, 10, '#1e1b4b');
+      roomSign(347, 659, 34, 34, ['JAM', 'ROOM'], '#0b0814', '#fde047', '#facc15', 7.5);
+      RR(577, 638, 33, 48, 2, '#0b0814', '#facc15', 1.2); TXT('HI-SCORES', 593.5, 645, 'bold 5px monospace', '#fde047'); ['ACE 999', 'BUG 640', 'YOU 001'].forEach((s, i) => TXT(s, 593.5, 655 + i * 9, 'bold 5.5px monospace', ['#facc15', '#e5e7eb', '#fb923c'][i]));
+      seatsOf(chairOf('#dc2626', '#18181b'));                          // gaming chairs
+      plant(600, 930, 0.9); plant(336, 930, 0.9);
+    },
+    table() {
+      RR(375, 764, 190, 62, 12, '#3b2417'); RR(381, 768, 178, 52, 9, '#14532d');      // a board-game prototype on green felt
+      const n = 14, at = i => { const a = i / n * TAU; return [470 + Math.cos(a) * 62, 794 + Math.sin(a) * 17]; };
+      for (let i = 0; i < n; i++) { const [px, py] = at(i); RR(px - 7, py - 4.5, 14, 9, 1.5, ['#fde047', '#f87171', '#60a5fa', '#4ade80'][i % 4], 'rgba(0,0,0,.35)', 0.8); }
+      [['#ef4444', 0], ['#3b82f6', 5], ['#f8fafc', 9]].forEach(([c, o], i) => { const [px, py] = at((Math.floor(T / 2 + i * 0.6) + o) % n); poly([px - 3.5, py + 1, px + 3.5, py + 1, px, py - 8], c); C(px, py - 9, 2.4, c); });   // pawns take turns
+      RR(462, 789, 9, 9, 2, '#fff', '#999', 0.6); TXT(String(1 + hh(Math.floor(T / 2)) % 6), 466.5, 794, 'bold 7px system-ui', '#111');
+      R(380, 826, 6, 12, '#2b1a10'); R(554, 826, 6, 12, '#2b1a10');
+    },
+  },
+  mail: {
+    back() {
+      roomShell('mail', '#132a3a', '#1f4256', fGrid('rgba(255,255,255,.05)', 30));
+      roomSign(1450, 35, 228, 22, ['SAVE POINT · WAITING ON YOU'], '#06141d', '#67e8f9', '#22d3ee', 11);
+      RR(1330, 52, 240, 98, 3, '#06141d');
+      mailCells('#0f2533', (x, y, h) => { RR(x + 3, y + 3, 14, 14, 1.5, ['#2563eb', '#dc2626', '#16a34a'][h % 3]); R(x + 6, y + 3, 8, 5, '#e5e7eb'); R(x + 11, y + 4, 2, 3, '#475569'); R(x + 5, y + 10, 10, 7, '#f8fafc'); });   // shelves of floppy disks
+      R(1320, 150, 260, 10, '#2b5b73'); R(1322, 160, 256, 22, '#173648'); TXT('PRESS START TO CONTINUE', 1450, 172, 'bold 9px monospace', '#67e8f9');
+      E(1562, 280, 24, 7, '#0b1d28'); E(1562, 277, 20, 5.5, '#2b5b73');
+    },
+    fx() {                                                              // the floating save crystal
+      const y = 252 + Math.sin(T * 2) * 4, w = 9 * Math.abs(Math.cos(T * 1.3)) + 3;
+      g.globalAlpha = 0.18 + Math.sin(T * 3) * 0.06; poly([1546, 278, 1578, 278, 1570, 222, 1554, 222], '#67e8f9'); g.globalAlpha = 1;
+      poly([1562, y - 17, 1562 + w, y, 1562, y + 17, 1562 - w, y], '#22d3ee'); poly([1562, y - 17, 1562 + w * 0.4, y, 1562, y + 17, 1562 - w, y], '#a5f3fc');
     },
   },
 };
