@@ -33,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESOURCES = getattr(sys, "_MEIPASS", HERE)   # where index.html lives (bundled in the exe)
 DEFAULT_PORT = 8777
 CURSOR_PORT = 8778     # the Cursor office: a second process of this same program (--cursor)
+GAMEJAM_PORT = 8781    # the Game Jam office (gamejam_app.py)
 GROK_PORT = 8780       # the Grok Build office: a third (--grok). Not 8779: the usage widget holds that one
 PRODUCT = "Claude"     # which tool this process's office watches; the page shows it in its labels
 CURSOR_USAGE_URL = "https://api.cursor.com/teams/filtered-usage-events"
@@ -49,6 +50,9 @@ LINKS_MAX = 500        # subagents whose character we remember (dropped when the
 PENDING_SECONDS = 600  # a lead's Agent call no subagent started from within this long is dropped
 AGENT_NAME_RE = re.compile(r"^([A-Z][\w-]{1,20})\s*[:—–-]\s")   # "Neo: fix three bugs" -> Neo
 LONG_POLL_SECONDS = 25
+TEAM: dict | None = None    # the Game Jam office's team (team.json); None in every other office
+TEAM_LOG_MAX = 500          # team log entries kept in the saved state
+TEAM_LOG_SHOWN = 60         # team log entries sent to the page
 
 # The staff. The page draws them from these fields, so this is the only list.
 # mobility: "" | "wheelchair" | "crutches" | "cane". smoker: may take smoke breaks.
@@ -329,6 +333,7 @@ class Usage:
         self.day = eastern_day(time.time())
         self.since = 0.0                       # when you last reset; messages before it don't count
         self.models: dict[str, dict] = {}
+        self.only = ""                         # Game Jam office: count only this project's transcripts
 
     def _roll(self) -> None:
         today = eastern_day(time.time())
@@ -431,6 +436,8 @@ class Usage:
             for name in names:
                 path = os.path.join(folder, name)
                 try:
+                    if self.only and f"-{self.only}" not in path:   # Claude Code names a folder after the project's path
+                        continue
                     if name.endswith(".jsonl") and os.path.getmtime(path) >= midnight:
                         with self.lock:       # file by file, so hooks and the page never wait for the whole walk
                             self._roll()
@@ -476,6 +483,8 @@ class Office:
         # who did each session's last task, so the same task keeps the same worker (at a new station):
         # key (session id, or "<session>:<agent type>" for helpers) -> [worker, station]
         self.affinity: dict[str, list] = {}
+        self.team_log: list[dict] = []         # Game Jam office: what each team member did, oldest first
+        self.team_done: dict[str, int] = {}    # member name -> tasks finished
 
     # ---- internals (caller holds the lock) -------------------------------------------
     def _bump(self) -> None:
@@ -495,7 +504,7 @@ class Office:
             return
         data = {"jobs": self.jobs, "seq": self.seq, "used": sorted(self.used), "recent": self.recent,
                 "closed": sorted(self.closed), "cli_n": self.cli_n, "affinity": self.affinity,
-                "links": self.links}
+                "links": self.links, "team_log": self.team_log, "team_done": self.team_done}
         try:
             tmp = self.state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -521,6 +530,8 @@ class Office:
             self.used = set(data.get("used") or [])
             self.recent = list(data.get("recent") or [])[:RECENT_MAX]
             self.closed = set(data.get("closed") or [])
+            self.team_log = [e for e in data.get("team_log") or [] if isinstance(e, dict)][-TEAM_LOG_MAX:]
+            self.team_done = dict(data.get("team_done") or {})
             self.cli_n = int(data.get("cli_n") or 0)
             self.affinity = {k: v for k, v in (data.get("affinity") or {}).items() if isinstance(v, list) and len(v) == 2}
             self.links = {k: v for k, v in (data.get("links") or {}).items()
@@ -680,6 +691,8 @@ class Office:
             return
         for child in [j for j in self.jobs.values() if j["parent"] == jid]:
             self._finish(child["id"], reason)
+        if job["kind"] == "helper":
+            self._team_event(job, "finished" if reason == "helper finished" else "stopped", job["title"])
         if job["kind"] != "helper":            # the session is over: free its subagents' characters
             for k in [k for k, l in self.links.items() if l.get("sid") == jid]:
                 del self.links[k]
@@ -761,6 +774,33 @@ class Office:
                 continue                       # titled with its own description
             h["title"] = clip(f"{h.get('agent_type') or 'helper'} helper for: {name}", 120)
 
+    # ---- the development team (Game Jam office only) ------------------------------------
+    def _team_event(self, job: dict, what: str, text: str) -> None:
+        """Add a line to the team log. A main session is the team's top member (the Project Manager);
+        a helper is the member it is named after ("Neo: ..."), or an unlisted helper."""
+        if not TEAM:
+            return
+        if job["kind"] != "helper":
+            name = TEAM["members"][0]["name"]
+        else:
+            called = str(job.get("agent") or "").lower()
+            name = next((m["name"] for m in TEAM["members"] if m["name"].lower() == called), "")
+        if what == "finished" and name:
+            self.team_done[name] = self.team_done.get(name, 0) + 1
+        self.team_log.append({"t": time.time(), "name": name, "who": name or job.get("agent") or job.get("agent_type") or "helper",
+                              "what": what, "text": clip(text, 160), "secs": round(time.time() - job["created"])})
+        del self.team_log[:-TEAM_LOG_MAX]
+
+    def _public_team(self) -> dict | None:
+        if not TEAM:
+            return None
+        last: dict[str, dict] = {}
+        for e in self.team_log:
+            last[e["name"]] = e
+        return {"office": TEAM["office"], "log": self.team_log[-TEAM_LOG_SHOWN:],
+                "members": [dict(m, done=self.team_done.get(m["name"], 0), last=last.get(m["name"]))
+                            for m in TEAM["members"]]}
+
     # ---- Claude Code hooks ------------------------------------------------------------
     def handle_hook(self, p: dict) -> None:
         ev = str(p.get("hook_event_name") or "")
@@ -823,6 +863,7 @@ class Office:
                 else:
                     err = clip(p.get("error") or "", 120) or "A tool failed"
                     self._set_status(target, "trouble", err, ts)
+                    self._team_event(target, "trouble", err)
             elif ev == "Notification":
                 if not job or sid in self.closed:
                     return
@@ -844,6 +885,7 @@ class Office:
                 if job["status_ts"] == ts:     # its turn is over: the last SubagentStop (or a late
                     job["activity"] = self._helper_wait(sid) if out else ""   # SubagentStart) can switch it
                     job["stop_ts"], job["stop_msg"] = ts, last
+                    self._team_event(job, "reported", last)
             elif ev == "SubagentStart":
                 hk = f"{sid}:{agent_id}"
                 if not agent_id or sid in self.closed or ts < self.helpers_done.get(hk, 0):
@@ -977,7 +1019,7 @@ class Office:
                 self.lock.wait(max(0.0, deadline - time.time()))
             return {"rev": self.rev, "now": time.time(), "product": PRODUCT, "roster": ROSTER, "stations": STATIONS,
                     "jobs": self._public_jobs(), "recent": self.recent, "usage": USAGE.public(),
-                    "cost": CURSOR_COST.public() if PRODUCT == "Cursor" else None}
+                    "cost": CURSOR_COST.public() if PRODUCT == "Cursor" else None, "team": self._public_team()}
 
     def reap(self) -> None:
         """Send home jobs that have gone silent (e.g. a session that crashed)."""
@@ -1410,6 +1452,15 @@ def use_grok() -> None:
     goes on the internet: AGENTS.md allows that only for CursorCost, in the Cursor office."""
     global PRODUCT
     PRODUCT = "Grok Build"
+
+
+def use_team() -> None:
+    """Make this process the Game Jam office: it shows the team in team.json and counts only that
+    project's tokens. gamejam_app.py calls this and sets the port."""
+    global TEAM
+    with open(os.path.join(RESOURCES, "team.json"), encoding="utf-8") as f:
+        TEAM = json.load(f)
+    USAGE.only = str(TEAM.get("project") or "")
 
 
 def default_port() -> int:

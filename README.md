@@ -801,12 +801,15 @@ src/                     the program
   app.py                 entry point of the standalone exe and the Mac app (window, --hook, --install, cmd)
   cursor_app.py          the same for CursorOffice.exe and CursorOffice.app: runs app.py as the Cursor office
   grok_app.py            the same for GrokOffice.exe and GrokOffice.app: runs app.py as the Grok Build office
+  gamejam_app.py         GameJamOffice.exe: a separate office for one project and its team (docs/GAME_JAM_OFFICE.md)
+  team.json              the Game Jam office's team: names, titles, models and who reports to whom
   usage_widget.py        UsageWidget.exe: the small cost window, using Usage and CursorCost from server.py
 scripts/                 scripts you run
   start.bat              starts the server and opens the page
   start_cursor.bat       the same for the Cursor office (port 8778)
   start_grok.bat         the same for the Grok Build office (port 8780)
   build.bat              builds ClaudeOffice.exe, CursorOffice.exe, GrokOffice.exe and UsageWidget.exe in dist/, each with its zip
+  build_gamejam.bat      builds GameJamOffice.exe; with "deploy" also copies it to ..\@ActiveInProduction\GameJamOffice
   copy_widget.ps1        run by build.bat on main: copies the widget to ..\@ActiveInProduction\UsageWidget
   build_mac.sh           builds ClaudeOffice.app, CursorOffice.app, GrokOffice.app and UsageWidget.app in dist/, each with its zip
 package/                 shipped inside the zips next to the exe
@@ -820,6 +823,7 @@ tests/
   sim_hooks.py           simulated sessions through the hook against a test office on port 8790
   sim_cursor_hooks.py    simulated Cursor chats, the installer and PowerShell piping against a test office on port 8791
   sim_grok_hooks.py      simulated Grok Build chats (both apps), the installer and the shells against a test office on port 8792
+  sim_gamejam.py         the Game Jam office's team, log, port and installer against a test office on port 8793
   sim_usage_widget.py    the widget's numbers on made-up transcripts, with no window or internet
 docs/
   CONNECT_A_PROJECT.md   setup for a new PC, global or per-project, with a paste-in prompt
