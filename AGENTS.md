@@ -70,7 +70,7 @@ after changing it, `handle_hook`, or `install_hooks.py`.
   and `office.py` in the same change. The roster and station list live in `server.py` (roster)
   and `index.html` `STATION_ORDER` (stations), which must match `STATIONS` in `server.py`.
   A theme (`THEMES` in `index.html`) is a set of 12 station definitions keyed by those slots
-  (`STA` Classic, `DEV` Dev Shop, `SCIFI`, `HORROR`, `CYBER` Neon City, `XMAS` North Pole, `PIRATE` Pirate Cove, `STONE` Stone Age, `HERO` Hero HQ,
+  (`STA` Classic, `DEV` Dev Shop, `GAMEDEV` Game Studio, `SCIFI`, `HORROR`, `CYBER` Neon City, `XMAS` North Pole, `PIRATE` Pirate Cove, `STONE` Stone Age, `HERO` Hero HQ,
   `FANTASY` Might & Mayhem). Classic is hidden from the Theme menu and the clock-in screen (a saved Classic opens Might & Mayhem)
   but stays as the base: its slots are what every theme maps onto. Might & Mayhem alone has `party: true` (parties, dice, the
   Dungeon Master, Hirelings; see "Might & Mayhem parties" in `index.html`); every other theme must keep one worker per task.
