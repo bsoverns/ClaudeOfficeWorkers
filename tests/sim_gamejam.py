@@ -55,11 +55,17 @@ def start() -> subprocess.Popen:
 def test_team() -> None:
     team = state()["team"]
     names = {m["name"] for m in team["members"]}
-    check(all(m["reports_to"] in names or i == 0 for i, m in enumerate(team["members"])), "everyone reports to a member")
+    check(names == {"Morpheus", "Oracle", "Neo", "Trinity"}, f"only the lean team is shown at first: {sorted(names)}")
+    with open(os.path.join(SRC, "team.json"), encoding="utf-8") as f:
+        everyone = json.load(f)["members"]
+    shown = {m["name"] for m in everyone if not m.get("on_request")}
+    check(all(m["reports_to"] in shown or i == 0 for i, m in enumerate(everyone)), "everyone reports to a member who is always shown")
     hook("UserPromptSubmit", prompt="Build the menu")
     hook("PreToolUse", tool_name="Agent", tool_use_id="t1", tool_input={"description": "Switch: build the menu", "subagent_type": "general-purpose"})
     hook("SubagentStart", agent_id="a1", agent_type="general-purpose")
     check(any(j["agent"] == "Switch" for j in state()["jobs"]), "a helper is matched to its team member")
+    names = {m["name"] for m in state()["team"]["members"]}
+    check("Switch" in names and len(names) == 5, "an on-request member appears with the first task")
     hook("PostToolUseFailure", agent_id="a1", error="Tests failed")
     hook("SubagentStop", agent_id="a1")
     hook("SubagentStart", agent_id="a2", agent_type="Explore")
