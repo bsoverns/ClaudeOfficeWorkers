@@ -797,9 +797,12 @@ class Office:
         last: dict[str, dict] = {}
         for e in self.team_log:
             last[e["name"]] = e
+        busy = {str(j.get("agent") or "").lower() for j in self.jobs.values() if j["kind"] == "helper"}
+        # "on_request" members stay hidden until they get their first task
+        shown = [m for m in TEAM["members"] if not m.get("on_request") or m["name"] in last or m["name"].lower() in busy]
         return {"office": TEAM["office"], "log": self.team_log[-TEAM_LOG_SHOWN:],
                 "members": [dict(m, done=self.team_done.get(m["name"], 0), last=last.get(m["name"]))
-                            for m in TEAM["members"]]}
+                            for m in shown]}
 
     # ---- Claude Code hooks ------------------------------------------------------------
     def handle_hook(self, p: dict) -> None:

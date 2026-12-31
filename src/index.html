@@ -9218,7 +9218,7 @@ function renderTeam() {
   const row = (m, depth) => {
     const j = jobOf(m, m === team.members[0]);
     const note = j ? (j.status === 'working' ? j.activity || j.title : j.message || j.title)
-      : m.last ? `Last: ${m.last.text} (${ago(now - m.last.t)} ago)` : m.on_call ? 'On call' : 'No tasks yet';
+      : m.last ? `Last: ${m.last.text} (${ago(now - m.last.t)} ago)` : 'No tasks yet';
     return `<div class="tm ${j ? esc(j.status) : ''}" style="padding-left:${depth * 14}px" title="${esc(note)}"><i></i><div><b>${esc(m.name)}</b> ${esc(m.title)}<span>${esc(note)}</span></div>
       <em>${esc(m.model)}${m.done ? ' \u00b7 ' + m.done + ' done' : ''}</em></div>` +
       team.members.filter(c => c.reports_to === m.name).map(c => row(c, depth + 1)).join('');
