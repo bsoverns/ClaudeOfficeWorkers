@@ -249,12 +249,14 @@ def describe_tool(name: str, inp: object) -> str:
 
 # ---- Token usage and cost for today (Eastern time) -----------------------------------
 # API list prices in $ per million tokens: (model id prefix, input, output, cache read), from
-# https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-10-30). Cache writes cost
+# https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-31). Cache writes cost
 # 1.25x input (5-minute cache) or 2x input (1-hour cache); fast mode costs 2x everything, and
 # US-only inference (inference_geo "us") 1.1x.
 # The longest matching prefix wins. Update this when prices change or a new model comes out:
 # a model missing here still counts its tokens, but shows no cost.
 PRICES = [
+    ("claude-fable-5-2", 8, 40, 0.20), ("claude-mythos-5-2", 8, 40, 0.20),
+    ("claude-opus-5-6", 4, 20, 0.20), ("claude-sonnet-5-6", 2, 10, 0.10),
     ("claude-fable-5-1", 10, 50, 0.25), ("claude-mythos-5-1", 10, 50, 0.25),
     ("claude-fable-5", 10, 50, 1.00), ("claude-mythos-5", 10, 50, 1.00),
     ("claude-opus-5-5", 4, 20, 0.20), ("claude-opus-5", 5, 25, 0.50),
