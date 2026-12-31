@@ -48,6 +48,11 @@ sonnet = (2000 * 2 + 1000 * 10 + 1000 * .10 + 1000 * 2 * 1.25) / 1e6
 assert abs(sum(m["cost"] for m in pub["models"]) - (opus + sonnet)) < 1e-6
 assert w.claude_lines(pub) == (f"${opus + sonnet:,.2f}", "5.0K in · 1.5K out")
 
+# a point release has its own price; it must not fall back to the older model whose name it starts with
+for model, price in {"claude-opus-5-6": (4, 20, .20), "claude-sonnet-5-6": (2, 10, .10), "claude-fable-5-2": (8, 40, .20),
+                     "claude-mythos-5-2": (8, 40, .20), "claude-opus-5": (5, 25, .50), "claude-sonnet-5": (2, 10, .20)}.items():
+    assert w.server.price_of(model)[1:] == price, model
+
 # a line added later is picked up, and a repeat scan doesn't double count
 with open(os.path.join(proj, "sess.jsonl"), "a") as f:
     f.write(rec("c", out=100) + "\n")
