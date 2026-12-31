@@ -758,6 +758,9 @@ count over from now until you close the office; **Esc** or ✕ closes the card.
   price, fast mode at 2×, US-only inference at 1.1×. On a Pro or Max plan it's what the same use would cost on the API, not
   what you pay. A model missing from the table counts its tokens but shows "no price" (and the
   total gets a "+"): add it to `PRICES` when a new model comes out or prices change.
+- **Price updates:** The prices agree with the Claude pricing page of December 31, 2026. The table includes Opus 5.6,
+  Sonnet 5.6, Fable 5.2, and Mythos 5.2. A new point release can use the price of an older model with a similar name.
+  Thus, add each new model to `PRICES`. Then add its price to the check in `tests/sim_usage_widget.py`.
 - **Memory only:** nothing is saved. Reopening the office counts today again from the
   transcripts, and a reset is forgotten too. A transcript you've deleted can't be counted.
 
