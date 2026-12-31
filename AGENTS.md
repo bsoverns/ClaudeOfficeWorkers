@@ -14,6 +14,10 @@ from both Grok Build apps (desktop: `.cursor/hooks.json`; terminal: `.grok/hooks
 (`src/grok_app.py`). It has no cost screen. `UsageWidget.exe` / `UsageWidget.app` (`src/usage_widget.py`) is another program:
 a small `tkinter` window with today's Claude tokens and cost and your Cursor spend, reusing `Usage` and `CursorCost` from `server.py`. See `README.md` (its Files section maps the folders).
 
+The Game Jam office (`src/gamejam_app.py`, port 8781, `GameJamOffice.exe`) is the Claude office for one project plus the team in
+`src/team.json`; `server.TEAM` is None in every other office. See `docs/GAME_JAM_OFFICE.md`. Run `py tests/sim_gamejam.py` (port 8793)
+after changing it, `handle_hook`, or `install_hooks.py`.
+
 ## Commands
 
 - Check: `py -m py_compile src/app.py src/cursor_app.py src/usage_widget.py src/server.py src/office.py src/install_hooks.py src/claude_hook.py src/install_cursor_hooks.py src/cursor_hook.py src/grok_app.py src/grok_hook.py src/install_grok_hooks.py tools/make_icon.py`

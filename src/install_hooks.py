@@ -27,6 +27,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(os.path.expanduser("~"), ".claude", "settings.json")
 
+GAMEJAM = False   # set by gamejam_app.py: install the Game Jam office's hook instead
+
 # event -> (matcher or None, async). All async, so the office never slows Claude down;
 # the hook sends a timestamp so the server ignores an event that arrives out of order.
 EVENTS = {
@@ -54,6 +56,8 @@ def hook_command() -> str:
         if stable and os.path.realpath(stable) == os.path.realpath(sys.executable):
             py = stable
     py = py.replace("\\", "/")
+    if GAMEJAM:
+        return f'"{py}" "{HERE.replace(chr(92), "/")}/gamejam_app.py" --hook'
     hook = os.path.join(HERE, "claude_hook.py").replace("\\", "/")
     return f'"{py}" "{hook}"'
 
@@ -61,6 +65,11 @@ def hook_command() -> str:
 def ours(group: dict) -> bool:
     for h in group.get("hooks", []):
         cmd = str(h.get("command", "")) if isinstance(h, dict) else ""
+        gamejam = "GameJamOffice" in cmd or "gamejam_app.py" in cmd
+        if GAMEJAM or gamejam:         # each office only ever replaces its own hooks
+            if GAMEJAM and gamejam:
+                return True
+            continue
         if ("claude_hook.py" in cmd and "ClaudeOffice" in cmd) or ("ClaudeOffice" in cmd and "--hook" in cmd):
             return True
     return False

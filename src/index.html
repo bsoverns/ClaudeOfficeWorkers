@@ -52,6 +52,14 @@
   .chip i { width:8px; height:8px; border-radius:50%; display:inline-block; }
   .recent { font-size:12px; color:var(--dim); padding:3px 0; border-bottom:1px solid var(--line); }
   .recent b { color:var(--text); font-weight:600; }
+  .tm { display:flex; gap:6px; align-items:baseline; font-size:12px; padding:3px 0; border-bottom:1px solid var(--line); }
+  .tm i { width:8px; height:8px; border-radius:50%; background:#555b6b; flex:none; align-self:center; }
+  .tm.working i { background:var(--ok); } .tm.trouble i { background:var(--warn); } .tm.waiting i { background:var(--bad); }
+  .tm.working, .tm.trouble, .tm.waiting { background:#262a35; }
+  .tm div { min-width:0; flex:1; color:var(--dim); } .tm div b { color:var(--text); }
+  .tm div span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tm em { font-style:normal; color:var(--dim); flex:none; }
+  #teamLog { max-height:260px; overflow-y:auto; }
   .party { font-size:12px; color:#e9d5a1; margin-top:3px; word-break:break-word; }
   .ab { font-size:9px; font-weight:700; color:#fff; border-radius:6px; padding:0 4px; margin-left:3px; vertical-align:1px; letter-spacing:.03em; }
   .controls label { display:flex; align-items:center; gap:8px; font-size:13px; margin:6px 0; cursor:pointer; }
@@ -107,6 +115,13 @@
       <svg class="logo" id="logo" viewBox="-32 -32 64 64"><g fill="#d97757" id="logoRays"></g><circle r="13" fill="#d97757"/></svg>
       <div><h1 id="officeName">Claude Office</h1><div id="conn" class="conn">connecting…</div></div>
     </header>
+
+    <div id="teamBox" hidden>
+      <h2>Development team</h2>
+      <div id="teamList"></div>
+      <h2>Team log</h2>
+      <div id="teamLog"></div>
+    </div>
 
     <h2>Waiting on you <span id="nWait"></span></h2>
     <div id="listWaiting"></div>
@@ -390,7 +405,7 @@ var PRODUCT = 'Claude';   // set from the server's state in setProduct(); var, s
 function updateTitle() {
   const n = STATE ? STATE.jobs.filter(j => j.status === 'waiting').length : 0;
   const blink = unseen && document.hidden && Math.floor(Date.now() / 1000) % 2 === 0;
-  const name = `${PRODUCT} Office`;
+  const name = STATE && STATE.team ? STATE.team.office : `${PRODUCT} Office`;
   document.title = blink ? `✉ ${PRODUCT} is waiting on you!` : (n ? `(${n}) ✉ ${name}` : name);
   const want = n ? FAV_ALERT : PRODUCT === 'Cursor' ? FAV_CURSOR : PRODUCT === 'Grok Build' ? FAV_GROK : FAV_OK;
   const fav = $('#fav'); if (fav.getAttribute('href') !== want) fav.setAttribute('href', want);
@@ -9020,7 +9035,7 @@ function render() {
   if (!online) {
     RR(W / 2 - 230, 120, 460, 54, 10, 'rgba(20,22,28,.92)', '#ef4444', 2);
     TXT('The office server is closed', W / 2, 138, 'bold 16px system-ui', '#fff');
-    const startIt = PRODUCT === 'Cursor'
+    const startIt = STATE && STATE.team ? 'Start it with GameJamOffice.exe.' : PRODUCT === 'Cursor'
       ? (ON_MAC ? 'Start it with Open Cursor Office.command or python3 src/server.py --cursor.' : 'Start it with Open Cursor Office.bat or scripts\\start_cursor.bat.')
       : PRODUCT === 'Grok Build'
       ? (ON_MAC ? 'Start it with GrokOffice.app or python3 src/server.py --grok.' : 'Start it with GrokOffice.exe or scripts\\start_grok.bat.')
@@ -9192,8 +9207,30 @@ function jobCard(j) {
     <div class="btns">${w ? '<button data-act="find">Find</button>' : ''}<button data-act="done">Done ✓</button></div>
   </div>`;
 }
+// The Game Jam office only: the org chart with each member's live state, then what each one did, newest first.
+function renderTeam() {
+  const team = STATE.team; $('#teamBox').hidden = !team;
+  if (!team) return;
+  $('#officeName').textContent = team.office;
+  const now = serverNow(), jobs = STATE.jobs, rank = { trouble: 3, waiting: 2, working: 1 };
+  const jobOf = (m, top) => jobs.filter(j => top ? j.kind !== 'helper' : j.kind === 'helper' && (j.agent || '').toLowerCase() === m.name.toLowerCase())
+    .sort((a, b) => (rank[b.status] || 0) - (rank[a.status] || 0) || b.updated - a.updated)[0];
+  const row = (m, depth) => {
+    const j = jobOf(m, m === team.members[0]);
+    const note = j ? (j.status === 'working' ? j.activity || j.title : j.message || j.title)
+      : m.last ? `Last: ${m.last.text} (${ago(now - m.last.t)} ago)` : m.on_call ? 'On call' : 'No tasks yet';
+    return `<div class="tm ${j ? esc(j.status) : ''}" style="padding-left:${depth * 14}px" title="${esc(note)}"><i></i><div><b>${esc(m.name)}</b> ${esc(m.title)}<span>${esc(note)}</span></div>
+      <em>${esc(m.model)}${m.done ? ' \u00b7 ' + m.done + ' done' : ''}</em></div>` +
+      team.members.filter(c => c.reports_to === m.name).map(c => row(c, depth + 1)).join('');
+  };
+  $('#teamList').innerHTML = row(team.members[0], 0);
+  $('#teamLog').innerHTML = team.log.slice().reverse().map(e => `<div class="recent"><b>${esc(e.who)}</b>${e.name ? '' : ' (not on the team)'} ${esc(e.what)}: ${esc(e.text)}
+    <span>\u00b7 ${new Date(e.t * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${e.what === 'finished' ? ' \u00b7 took ' + ago(e.secs) : ''}</span></div>`).join('')
+    || '<div class="empty">Nothing yet.</div>';
+}
 function renderPanel() {
   if (!STATE) return;
+  renderTeam();
   const jobs = STATE.jobs;
   const waiting = jobs.filter(j => j.status === 'waiting'), others = jobs.filter(j => j.status !== 'waiting');
   $('#nWait').innerHTML = waiting.length ? `<span class="n">${waiting.length}</span>` : '';
